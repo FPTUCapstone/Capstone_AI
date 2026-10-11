@@ -1,0 +1,26 @@
+{
+  "items": [
+    { "sequenceNo": 1, "poiId": 12, "poiName": "Bảo tàng Điêu khắc Chăm", "categoryName": "Bảo tàng",
+      "tagNames": ["văn hóa", "lịch sử"], "kind": "visit", "isMandatory": true,
+      "plannedArrivalUtc": "2026-10-20T01:30:00+00:00", "plannedDepartureUtc": "2026-10-20T02:30:00+00:00",
+      "stayDurationMinutes": 60, "estimatedCost": 60000, "travelDurationToNextMinutes": 15,
+      "cspRecommendationReason": "Mandatory location" },
+    { "sequenceNo": 2, "poiId": 28, "poiName": "Chợ Hàn", "categoryName": "Chợ",
+      "tagNames": ["ẩm thực", "mua sắm"], "kind": "visit", "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T02:45:00+00:00", "plannedDepartureUtc": "2026-10-20T03:45:00+00:00",
+      "stayDurationMinutes": 60, "estimatedCost": 0, "travelDurationToNextMinutes": 10,
+      "cspRecommendationReason": "Suggested nearby location" },
+    { "sequenceNo": 3, "poiId": null, "poiName": "Nghỉ giữa chặng", "categoryName": null,
+      "tagNames": [], "kind": "rest", "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T03:55:00+00:00", "plannedDepartureUtc": "2026-10-20T04:25:00+00:00",
+      "stayDurationMinutes": 30, "estimatedCost": 0, "travelDurationToNextMinutes": 20,
+      "cspRecommendationReason": "Rest break" },
+    { "sequenceNo": 4, "poiId": 31, "poiName": "Bãi biển Mỹ Khê", "categoryName": "Bãi biển",
+      "tagNames": ["biển", "chụp ảnh"], "kind": "visit", "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T04:45:00+00:00", "plannedDepartureUtc": "2026-10-20T06:00:00+00:00",
+      "stayDurationMinutes": 75, "estimatedCost": 0, "travelDurationToNextMinutes": null,
+      "cspRecommendationReason": "Suggested nearby location" }
+  ],
+  "context": { "preferenceTokens": ["văn hóa", "ẩm thực", "chụp ảnh"], "startAtUtc": "2026-10-20T01:00:00+00:00",
+               "timeZoneId": "Asia/Ho_Chi_Minh", "totalDurationMinutes": 300 }
+}

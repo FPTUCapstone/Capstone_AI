@@ -1,0 +1,20 @@
+{
+  "preferenceTokens": ["văn hóa", "ẩm thực", "chụp ảnh"],
+  "candidates": [
+    { "poiId": 1, "name": "Cầu Rồng", "categoryName": "Địa danh", "tagNames": ["chụp ảnh", "check-in", "đêm"] },
+    { "poiId": 2, "name": "Cầu Vàng", "categoryName": "Địa danh", "tagNames": ["chụp ảnh", "Bà Nà", "check-in"] },
+    { "poiId": 3, "name": "Ngũ Hành Sơn", "categoryName": "Thắng cảnh", "tagNames": ["núi", "chùa", "văn hóa", "tâm linh"] },
+    { "poiId": 4, "name": "Chợ Hàn", "categoryName": "Chợ", "tagNames": ["ẩm thực", "mua sắm", "đặc sản"] },
+    { "poiId": 5, "name": "Bảo tàng Điêu khắc Chăm", "categoryName": "Bảo tàng", "tagNames": ["văn hóa", "lịch sử", "Chăm Pa"] },
+    { "poiId": 6, "name": "Bãi biển Mỹ Khê", "categoryName": "Bãi biển", "tagNames": ["biển", "tắm biển", "bình minh"] },
+    { "poiId": 7, "name": "Bán đảo Sơn Trà", "categoryName": "Thiên nhiên", "tagNames": ["thiên nhiên", "chùa", "ngắm cảnh"] },
+    { "poiId": 8, "name": "Chùa Linh Ứng", "categoryName": "Chùa", "tagNames": ["tâm linh", "văn hóa", "ngắm cảnh"] },
+    { "poiId": 9, "name": "Phố cổ Hội An", "categoryName": "Phố cổ", "tagNames": ["văn hóa", "chụp ảnh", "ẩm thực", "đèn lồng"] },
+    { "poiId": 10, "name": "Chợ đêm Sơn Trà", "categoryName": "Chợ", "tagNames": ["ẩm thực", "đêm", "mua sắm"] },
+    { "poiId": 11, "name": "Mì Quảng Bà Mua", "categoryName": "Quán ăn", "tagNames": ["ẩm thực", "mì quảng", "đặc sản"] },
+    { "poiId": 12, "name": "Cà phê Cộng", "categoryName": "Quán cà phê", "tagNames": ["cà phê", "check-in"] },
+    { "poiId": 13, "name": "Công viên Châu Á", "categoryName": "Giải trí", "tagNames": ["vui chơi", "gia đình", "đêm"] },
+    { "poiId": 14, "name": "Đèo Hải Vân", "categoryName": "Thắng cảnh", "tagNames": ["ngắm cảnh", "phượt", "chụp ảnh"] },
+    { "poiId": 15, "name": "Bảo tàng Đà Nẵng", "categoryName": "Bảo tàng", "tagNames": ["văn hóa", "lịch sử"] }
+  ]
+}
