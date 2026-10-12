@@ -23,9 +23,11 @@ Capstone_BE (api) ──HTTP nội bộ + X-TripMate-Ai-Key──> tripmate-ai (
   `format` = JSON schema và `think: false`, rồi kiểm tra đầu ra: đủ số mục, câu không rỗng, tối đa 500 ký tự,
   không lẫn chữ Hán hay dấu câu toàn khổ (`，。`), và ở chế độ `"vi"` phải có ít nhất một chữ cái tiếng Việt. Hỏng
   thì thử lại trong thời gian còn lại; vẫn hỏng thì trả 502 để BE dùng lời giải thích dự phòng.
-- **Sở thích bị bỏ dấu:** BE chuẩn hóa sở thích thành chữ không dấu ("van hoa"). Service khôi phục dấu bằng cách
-  đối chiếu với tag/danh mục có dấu của chính các POI trong request, vì embedding và LLM hiểu tiếng Việt có dấu
-  tốt hơn nhiều.
+- **Sở thích bị bỏ dấu:** BE chuẩn hóa sở thích thành chữ không dấu ("van hoa"). Service khôi phục dấu, vì
+  embedding và LLM hiểu tiếng Việt có dấu tốt hơn nhiều: trước hết từ tag/danh mục có dấu của chính các POI trong
+  request, rồi từ từ điển du lịch [`app/vocabulary.py`](app/vocabulary.py) (nhãn sở thích của web, danh mục và tag
+  tiếng Việt). Đo trên GPU ngày 2026-10-12 với 60 POI: không khôi phục thì xếp hạng gần như ngẫu nhiên (khách sạn
+  đứng đầu, nhà hàng đứng cuối cho "biển, ẩm thực, văn hóa"); có khôi phục thì cho đúng thứ hạng như khi gửi có dấu.
 
 ## Hợp đồng API
 

@@ -227,3 +227,14 @@ def test_cosine_of_parallel_orthogonal_and_zero_vectors() -> None:
     assert cosine([3.0, 4.0], [6.0, 8.0]) == pytest.approx(1.0)
     assert cosine([1.0, 0.0], [0.0, 2.0]) == 0.0
     assert cosine([0.0, 0.0], [1.0, 2.0]) == 0.0
+
+
+def test_accentless_preferences_reach_the_embedding_model_with_their_accents(client, fake) -> None:
+    # Bài đo GPU 2026-10-12: BE gửi "bien", "am thuc"; không POI nào có tag trùng chữ, nên trước đây model embedding
+    # nhận chữ không dấu và xếp hạng gần như ngẫu nhiên.
+    candidates = [{"poiId": 1, "name": "Holiday Beach Club", "categoryName": "Bar", "tagNames": ["nightlife"]}]
+    response = client.post("/v1/rank-pois", json={"preferenceTokens": ["bien", "am thuc"], "candidates": candidates})
+
+    assert response.status_code == 200, response.text
+    embedded = " ".join(fake.last_embed_body["input"])
+    assert "biển" in embedded and "ẩm thực" in embedded
