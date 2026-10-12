@@ -113,6 +113,9 @@ def _weighted_sample(rng: random.Random, pois: list[dict[str, Any]], count: int)
 
 
 class _Trip:
+    # Lớp con (scripts/make_backend_samples.py) đổi hai giá trị này để dựng lịch trình cả ngày cỡ BE.
+    candidate_pool = 12
+
     def __init__(
         self,
         rng: random.Random,
@@ -143,6 +146,9 @@ class _Trip:
         self.items: list[dict[str, Any]] = []
         self.travel_to_next: list[int] = []
 
+    def target_visits(self) -> int:
+        return self.rng.randint(1, 6)
+
     def travel(self) -> int:
         return self.rng.randint(5, 40)
 
@@ -155,8 +161,8 @@ class _Trip:
 
     def build(self) -> list[dict[str, Any]] | None:
         rng = self.rng
-        candidates = _weighted_sample(rng, self.visits, 12)
-        target_visits = rng.randint(1, 6)
+        candidates = _weighted_sample(rng, self.visits, self.candidate_pool)
+        target_visits = self.target_visits()
         mandatory_budget = rng.choice([0, 0, 1, 1, 2, 3])
         now = self.start
         continuous = 0

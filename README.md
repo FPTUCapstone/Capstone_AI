@@ -162,6 +162,13 @@ MSYS_NO_PATHCONV=1 docker run --rm --network container:tripmate-ai -v "$PWD:/w:r
 `tripmate-ai` là container của profile BE; với stack riêng thay bằng `capstone_ai-ai-1` (hoặc tên trong
 `docker compose ps`). `MSYS_NO_PATHCONV=1` chỉ cần trong Git Bash; trong PowerShell bỏ nó và dùng `-v "${PWD}:/w:ro"`.
 
+Script đo cả mẫu nhỏ (`rank_request.json` 15 ứng viên, `explain_request.json` 3 mục) lẫn mẫu cỡ BE:
+`rank_request_60.json` (60 ứng viên, đúng số BE gửi tối đa) và `explain_request_8.json`, `explain_request_12.json`
+(lịch trình cả ngày 720 phút ở Đà Nẵng, có mục nghỉ). Mỗi dòng kết quả ghi tên mẫu, lần đầu, median, p95, max và số lần
+lỗi. Mẫu cỡ BE được tạo từ danh mục POI của `training/llm` bằng `python scripts/make_backend_samples.py`; test kiểm tra
+file trong `samples/` khớp với script. Số liệu tham khảo trên GPU laptop (RTX 3050 4 GB): lịch trình 8 mục mất
+6–7 giây và đôi khi chạm hạn 9 giây của service (504, BE dùng lời giải thích dự phòng).
+
 Ngưỡng theo cấu hình hiện tại của BE: giải thích dưới 10 giây (`AiExplanation__TimeoutSeconds`), xếp hạng dưới
 5 giây (`Personalization:ProviderTimeout`, biến môi trường `Personalization__ProviderTimeout`). Nếu vượt:
 

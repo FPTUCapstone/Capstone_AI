@@ -21,9 +21,13 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
+# Mẫu nhỏ và mẫu cỡ BE (60 ứng viên; lịch trình cả ngày 8 và 12 mục, tạo bằng scripts/make_backend_samples.py).
 CASES = [
     ("/v1/rank-pois", ROOT / "samples" / "rank_request.json", 5.0),
+    ("/v1/rank-pois", ROOT / "samples" / "rank_request_60.json", 5.0),
     ("/v1/explain-itinerary", ROOT / "samples" / "explain_request.json", 10.0),
+    ("/v1/explain-itinerary", ROOT / "samples" / "explain_request_8.json", 10.0),
+    ("/v1/explain-itinerary", ROOT / "samples" / "explain_request_12.json", 10.0),
 ]
 
 
@@ -45,6 +49,7 @@ def summarize(latencies: list[float], failures: int, cold_start: float | None, l
         "ok": ok,
         "p95": p95,
         "median": statistics.median(ordered) if ordered else None,
+        "max": ordered[-1] if ordered else None,
         "cold_start": cold_start,
         "failures": failures,
     }
@@ -83,8 +88,8 @@ def main() -> None:
             def fmt(value: float | None) -> str:
                 return "-" if value is None else f"{value:.2f}s"
             print(
-                f"{path}: lần đầu {fmt(result['cold_start'])}, median {fmt(result['median'])}, "
-                f"p95 {fmt(result['p95'])}, lỗi {failures}/{args.runs + 1} -> {verdict}"
+                f"{path} ({sample.name}): lần đầu {fmt(result['cold_start'])}, median {fmt(result['median'])}, "
+                f"p95 {fmt(result['p95'])}, max {fmt(result['max'])}, lỗi {failures}/{args.runs + 1} -> {verdict}"
             )
             if last is not None and last.status_code == 200:
                 print(json.dumps(last.json(), ensure_ascii=False, indent=2)[:1500])
