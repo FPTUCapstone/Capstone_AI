@@ -27,7 +27,8 @@ from typing import Any
 INPUT = Path(os.environ.get("TRIPMATE_KERNEL_INPUT", "/kaggle/input"))
 WORK = Path(os.environ.get("TRIPMATE_KERNEL_WORK", "/kaggle/working"))
 REPO = Path("/tmp/repo")
-OLLAMA = "http://127.0.0.1:11434"
+# Đổi được khi chạy đo trên máy khác (ví dụ Ollama trên Windows: http://host.docker.internal:11434).
+OLLAMA = os.environ.get("TRIPMATE_BENCH_OLLAMA", "http://127.0.0.1:11434")
 BASE_MODEL = "qwen3:1.7b"
 TUNED_MODEL = "tripmate-explainer"
 ITEM_COUNTS = (2, 4, 6, 8)
