@@ -1,34 +1,33 @@
-"""Xử lý tiếng Việt: bỏ dấu để so khớp, và khôi phục dấu cho token bị mất dấu."""
+"""Xử lý chuỗi tiếng Việt dùng chung."""
+
 from __future__ import annotations
 
 import unicodedata
-from typing import Iterable
+from collections.abc import Iterable
 
 
-def strip_accents(text: str) -> str:
-    text = text.replace("đ", "d").replace("Đ", "D")
-    decomposed = unicodedata.normalize("NFD", text)
-    return "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
+def normalize_text(value: str) -> str:
+    """Chữ thường, bỏ dấu tiếng Việt (kể cả đ), gộp khoảng trắng: dùng để so khớp từ khóa."""
+    lowered = value.lower().replace("đ", "d")
+    decomposed = unicodedata.normalize("NFD", lowered)
+    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return " ".join(stripped.split())
 
 
-def normalize(text: str) -> str:
-    """Chữ thường, bỏ dấu, gộp khoảng trắng; dùng để so khớp không phân biệt dấu."""
-    return " ".join(strip_accents(text).lower().split())
+def restore_diacritics(tokens: Iterable[str], vocabulary: Iterable[str]) -> list[str]:
+    """Khôi phục dấu cho sở thích.
 
-
-def build_accent_map(known_texts: Iterable[str | None]) -> dict[str, str]:
-    """Từ điển {dạng bỏ dấu -> dạng có dấu} lấy từ tag/danh mục/tên POI đã có dấu."""
-    mapping: dict[str, str] = {}
-    for text in known_texts:
-        if not text:
+    BE chuẩn hóa sở thích trước khi gửi (TravelerPreferenceScoring.NormalizePreferenceToken bỏ dấu: "văn hóa"
+    thành "van hoa"). Embedding và LLM hiểu tiếng Việt có dấu tốt hơn nhiều, nên với mỗi sở thích, nếu có
+    danh mục/tag trong chính request trùng khi bỏ dấu, dùng lại bản có dấu đó. Không tìm thấy thì giữ nguyên.
+    """
+    lookup: dict[str, str] = {}
+    for word in vocabulary:
+        if not word or not word.strip():
             continue
-        clean = " ".join(text.split())
-        # Chỉ học những chuỗi thực sự có dấu; chuỗi không dấu không giúp khôi phục gì.
-        if strip_accents(clean) != clean:
-            mapping.setdefault(normalize(clean), clean.lower())
-    return mapping
-
-
-def restore_accents(token: str, accent_map: dict[str, str]) -> str:
-    """Trả về dạng có dấu của token nếu biết, ngược lại giữ nguyên."""
-    return accent_map.get(normalize(token), token)
+        clean = " ".join(word.split())
+        key = normalize_text(clean)
+        # Chỉ học từ chữ có dấu thật: tag/danh mục lưu không dấu thì không giúp khôi phục được gì.
+        if key != clean.lower():
+            lookup.setdefault(key, clean)
+    return [lookup.get(normalize_text(token), token) for token in tokens]
