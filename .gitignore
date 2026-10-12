@@ -5,7 +5,11 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+# Model, khóa và dữ liệu huấn luyện không đưa lên Git
 *.gguf
-training/**/outputs/
+*.safetensors
 *.json.key
 service-account*.json
+training/**/outputs/
+training/**/data/
+training/**/work/
