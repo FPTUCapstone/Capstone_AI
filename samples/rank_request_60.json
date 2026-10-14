@@ -1,0 +1,429 @@
+{
+  "preferenceTokens": [
+    "am thuc",
+    "bai bien",
+    "van hoa"
+  ],
+  "candidates": [
+    {
+      "poiId": 100001,
+      "name": "CaPhe Thu Uyen",
+      "categoryName": "Quán cà phê",
+      "tagNames": []
+    },
+    {
+      "poiId": 101467,
+      "name": "Sangha Chay",
+      "categoryName": "Restaurant",
+      "tagNames": [
+        "Vietnamese food"
+      ]
+    },
+    {
+      "poiId": 101083,
+      "name": "Quán Tý",
+      "categoryName": "Nhà hàng",
+      "tagNames": [
+        "cà phê",
+        "món Việt"
+      ]
+    },
+    {
+      "poiId": 100972,
+      "name": "Nha Hang Mr.Anh",
+      "categoryName": "Nhà hàng",
+      "tagNames": [
+        "món Việt"
+      ]
+    },
+    {
+      "poiId": 100341,
+      "name": "CaPhe Truc Lam Vien",
+      "categoryName": "Quán cà phê",
+      "tagNames": []
+    },
+    {
+      "poiId": 101862,
+      "name": "Chợ Hòa Khánh",
+      "categoryName": "Chợ",
+      "tagNames": []
+    },
+    {
+      "poiId": 101737,
+      "name": "Bảo tàng Nghệ thuật Điêu khắc Chăm Đà Nẵng",
+      "categoryName": "Bảo tàng",
+      "tagNames": []
+    },
+    {
+      "poiId": 101059,
+      "name": "Làng chiếu Cẩm Nê",
+      "categoryName": "Điểm tham quan",
+      "tagNames": []
+    },
+    {
+      "poiId": 101877,
+      "name": "Bảo tàng Đà Nẵng",
+      "categoryName": "Bảo tàng",
+      "tagNames": []
+    },
+    {
+      "poiId": 100564,
+      "name": "Family",
+      "categoryName": "Nhà hàng",
+      "tagNames": []
+    },
+    {
+      "poiId": 101378,
+      "name": "Good Folk",
+      "categoryName": "Cafe",
+      "tagNames": []
+    },
+    {
+      "poiId": 101924,
+      "name": "Chợ Hòa Mỹ",
+      "categoryName": "Market",
+      "tagNames": []
+    },
+    {
+      "poiId": 100757,
+      "name": "Lễ Tân FPT Software",
+      "categoryName": "Temple",
+      "tagNames": []
+    },
+    {
+      "poiId": 101722,
+      "name": "Rừng đặc dụng Bà Nà - Núi Chúa",
+      "categoryName": "Khu bảo tồn thiên nhiên",
+      "tagNames": [
+        "thiên nhiên"
+      ]
+    },
+    {
+      "poiId": 100984,
+      "name": "Tiem Cafe (good vibes, great prices)",
+      "categoryName": "Cafe",
+      "tagNames": []
+    },
+    {
+      "poiId": 302,
+      "name": "My Khe Beach",
+      "categoryName": "Beach",
+      "tagNames": [
+        "swimming",
+        "sunrise"
+      ]
+    },
+    {
+      "poiId": 100375,
+      "name": "CongTy TNHH Hong Ly",
+      "categoryName": "Cafe",
+      "tagNames": []
+    },
+    {
+      "poiId": 101749,
+      "name": "Chùa Bồ Đề",
+      "categoryName": "Chùa",
+      "tagNames": [
+        "Phật giáo"
+      ]
+    },
+    {
+      "poiId": 101852,
+      "name": "Dao Ngoe",
+      "categoryName": "Nhà hàng",
+      "tagNames": [
+        "hải sản"
+      ]
+    },
+    {
+      "poiId": 101812,
+      "name": "Chợ Mân Thái",
+      "categoryName": "Market",
+      "tagNames": []
+    },
+    {
+      "poiId": 100716,
+      "name": "Cầu Trần Thị Lý",
+      "categoryName": "Attraction",
+      "tagNames": []
+    },
+    {
+      "poiId": 101131,
+      "name": "Izakaya Man",
+      "categoryName": "Restaurant",
+      "tagNames": []
+    },
+    {
+      "poiId": 101790,
+      "name": "My Khe Beach Park",
+      "categoryName": "Park",
+      "tagNames": [
+        "walking"
+      ]
+    },
+    {
+      "poiId": 100949,
+      "name": "Hai Cử",
+      "categoryName": "Restaurant",
+      "tagNames": []
+    },
+    {
+      "poiId": 101834,
+      "name": "Vanessa Beach",
+      "categoryName": "Beach",
+      "tagNames": [
+        "sea"
+      ]
+    },
+    {
+      "poiId": 101855,
+      "name": "Chợ Mới Hòa Thuận",
+      "categoryName": "Chợ",
+      "tagNames": []
+    },
+    {
+      "poiId": 101815,
+      "name": "Ngũ Nhạc Linh Từ",
+      "categoryName": "Chùa",
+      "tagNames": [
+        "Phật giáo"
+      ]
+    },
+    {
+      "poiId": 101096,
+      "name": "Dragon's Head",
+      "categoryName": "Attraction",
+      "tagNames": []
+    },
+    {
+      "poiId": 100620,
+      "name": "Hancook Cafe & Food",
+      "categoryName": "Restaurant",
+      "tagNames": [
+        "Korean food"
+      ]
+    },
+    {
+      "poiId": 101774,
+      "name": "Nhà thờ Giáo xứ An Hải",
+      "categoryName": "Nhà thờ",
+      "tagNames": [
+        "Công giáo"
+      ]
+    },
+    {
+      "poiId": 100738,
+      "name": "Memory Lounge",
+      "categoryName": "Restaurant",
+      "tagNames": []
+    },
+    {
+      "poiId": 100579,
+      "name": "Núi Bà Nà",
+      "categoryName": "Mountain",
+      "tagNames": [
+        "nature"
+      ]
+    },
+    {
+      "poiId": 101162,
+      "name": "All Seasons",
+      "categoryName": "Nhà hàng",
+      "tagNames": []
+    },
+    {
+      "poiId": 100541,
+      "name": "Mr Duc's",
+      "categoryName": "Nhà hàng",
+      "tagNames": []
+    },
+    {
+      "poiId": 101897,
+      "name": "Chùa Tân Thái",
+      "categoryName": "Pagoda",
+      "tagNames": [
+        "Buddhism"
+      ]
+    },
+    {
+      "poiId": 101919,
+      "name": "Chợ Hòa Cầm",
+      "categoryName": "Chợ",
+      "tagNames": []
+    },
+    {
+      "poiId": 101486,
+      "name": "Bun cha ca 17k",
+      "categoryName": "Restaurant",
+      "tagNames": []
+    },
+    {
+      "poiId": 101896,
+      "name": "Nhà thờ Lê Tộc - Tân Thái",
+      "categoryName": "Chùa",
+      "tagNames": [
+        "Phật giáo"
+      ]
+    },
+    {
+      "poiId": 100677,
+      "name": "Trung Hung Buu Tôa",
+      "categoryName": "Temple",
+      "tagNames": []
+    },
+    {
+      "poiId": 101235,
+      "name": "Loco",
+      "categoryName": "Nhà hàng",
+      "tagNames": []
+    },
+    {
+      "poiId": 101768,
+      "name": "Bãi biển Tiên Sa",
+      "categoryName": "Bãi biển",
+      "tagNames": [
+        "biển"
+      ]
+    },
+    {
+      "poiId": 100979,
+      "name": "BACAMA",
+      "categoryName": "Cafe",
+      "tagNames": [
+        "tea",
+        "coffee"
+      ]
+    },
+    {
+      "poiId": 101788,
+      "name": "Chùa Long Thơ",
+      "categoryName": "Chùa",
+      "tagNames": [
+        "Phật giáo"
+      ]
+    },
+    {
+      "poiId": 101783,
+      "name": "Shrine to the Banyan Tree of Do Xu",
+      "categoryName": "Temple",
+      "tagNames": []
+    },
+    {
+      "poiId": 101469,
+      "name": "Westwood Da Nang",
+      "categoryName": "Restaurant",
+      "tagNames": []
+    },
+    {
+      "poiId": 101806,
+      "name": "Quảng trường Tượng Đài",
+      "categoryName": "Park",
+      "tagNames": [
+        "walking"
+      ]
+    },
+    {
+      "poiId": 101057,
+      "name": "Pont main",
+      "categoryName": "Điểm tham quan",
+      "tagNames": []
+    },
+    {
+      "poiId": 303,
+      "name": "Han Market",
+      "categoryName": "Market",
+      "tagNames": [
+        "food",
+        "shopping"
+      ]
+    },
+    {
+      "poiId": 101346,
+      "name": "Luc Thien Mon",
+      "categoryName": "Restaurant",
+      "tagNames": []
+    },
+    {
+      "poiId": 101410,
+      "name": "Korean traditional",
+      "categoryName": "Restaurant",
+      "tagNames": [
+        "Korean food"
+      ]
+    },
+    {
+      "poiId": 101433,
+      "name": "Herbal Pizza&Steak",
+      "categoryName": "Nhà hàng",
+      "tagNames": [
+        "pizza"
+      ]
+    },
+    {
+      "poiId": 101771,
+      "name": "Cầu Vàng",
+      "categoryName": "Attraction",
+      "tagNames": []
+    },
+    {
+      "poiId": 101816,
+      "name": "Le Jardin D’Amour",
+      "categoryName": "Vườn",
+      "tagNames": [
+        "dạo bộ"
+      ]
+    },
+    {
+      "poiId": 101211,
+      "name": "Tân KT Apple",
+      "categoryName": "Xưởng thủ công",
+      "tagNames": []
+    },
+    {
+      "poiId": 100911,
+      "name": "Mộc Quán",
+      "categoryName": "Restaurant",
+      "tagNames": [
+        "seafood"
+      ]
+    },
+    {
+      "poiId": 101399,
+      "name": "Zeytun",
+      "categoryName": "Cafe",
+      "tagNames": [
+        "Vietnamese food"
+      ]
+    },
+    {
+      "poiId": 101160,
+      "name": "ONE MORE CRAFT BEER",
+      "categoryName": "Nhà hàng",
+      "tagNames": [
+        "hải sản"
+      ]
+    },
+    {
+      "poiId": 100559,
+      "name": "chùa Vu Lan",
+      "categoryName": "Chùa",
+      "tagNames": [
+        "Phật giáo"
+      ]
+    },
+    {
+      "poiId": 100504,
+      "name": "ThuyTruc Coffee",
+      "categoryName": "Cafe",
+      "tagNames": []
+    },
+    {
+      "poiId": 101521,
+      "name": "Quan Chay xinh",
+      "categoryName": "Restaurant",
+      "tagNames": [
+        "Vietnamese food"
+      ]
+    }
+  ]
+}

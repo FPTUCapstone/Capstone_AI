@@ -1,39 +1,56 @@
+# Chạy riêng service AI để phát triển: docker compose up -d --build
+# (Khi chạy cùng BE, dùng profile "ai" trong docker-compose.yml của Capstone_BE. Chạy `docker compose down` ở đây
+# trước: hai stack dùng chung volume model, và không đặt container_name để không trùng tên container của BE.)
 services:
   ollama:
-    image: ollama/ollama:latest
-    restart: unless-stopped
+    image: ollama/ollama:0.40.3
     volumes:
-      - ollama_data:/root/.ollama
+      - ollama-data:/root/.ollama
+    # Ollama không có xác thực: chỉ mở cho chính máy này (127.0.0.1), không mở ra mạng LAN.
     ports:
-      - "11434:11434"
+      - "127.0.0.1:${OLLAMA_HOST_PORT:-11434}:11434"
+    mem_limit: ${OLLAMA_MEM_LIMIT:-6g}
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 10s
       timeout: 5s
       retries: 10
 
-  # Tải model một lần rồi thoát (~2,5 GB lần đầu).
-  ollama-pull:
-    image: ollama/ollama:latest
+  # Một lần: tải model public hoặc tạo LLM local từ Modelfile/GGUF được mount. Model đã có thì bỏ qua bước này.
+  ollama-init:
+    image: ollama/ollama:0.40.3
     depends_on:
       ollama:
         condition: service_healthy
     environment:
-      OLLAMA_HOST: http://ollama:11434
-    entrypoint: ["/bin/sh", "-c", "ollama pull ${EMBEDDING_MODEL:-bge-m3} && ollama pull ${LLM_MODEL:-qwen3:1.7b}"]
+      OLLAMA_HOST: ollama:11434
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-m3}
+      LLM_MODEL: ${LLM_MODEL:-qwen3:1.7b}
+      LLM_MODELFILE: ${LLM_MODELFILE:-}
+    volumes:
+      - ${TRIPMATE_MODEL_DIR:-./models}:/models:ro
+      - ./scripts/ollama-init.sh:/usr/local/bin/ollama-init.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/ollama-init.sh"]
     restart: "no"
 
   ai:
-    build: .
-    restart: unless-stopped
-    env_file: .env
+    image: tripmate-ai:latest
+    build:
+      context: .
+    env_file:
+      - .env
     environment:
       OLLAMA_BASE_URL: http://ollama:11434
+    ports:
+      - "127.0.0.1:${AI_HOST_PORT:-8000}:8000"
+    mem_limit: ${AI_MEM_LIMIT:-512m}
     depends_on:
       ollama:
         condition: service_healthy
-    ports:
-      - "8000:8000"
+      ollama-init:
+        condition: service_completed_successfully
 
 volumes:
-  ollama_data:
+  ollama-data:
+    # Tên cố định, trùng volume của profile "ai" bên BE: hai stack dùng chung một kho model, chỉ tải một lần.
+    name: tripmate-ollama-data

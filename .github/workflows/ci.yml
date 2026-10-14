@@ -1,0 +1,26 @@
+name: ci
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+# Job chỉ đọc mã nguồn: token chỉ có quyền đọc.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Không để GITHUB_TOKEN lại trong .git/config cho các bước pip/pytest/docker phía sau.
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest
+      - run: docker build -t tripmate-ai:ci .
