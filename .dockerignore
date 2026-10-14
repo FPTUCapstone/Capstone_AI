@@ -1,8 +1,12 @@
 .git
+.github
 .env
+.venv
+venv
 __pycache__
 .pytest_cache
-.venv
 tests
 training
+scripts
 samples
+*.gguf

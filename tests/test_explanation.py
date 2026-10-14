@@ -1,74 +1,159 @@
-import pytest
+from __future__ import annotations
+
 from fastapi.testclient import TestClient
 
-from app.explanation import parse_explanations
-from app.main import create_app
-from tests.fake_ollama import FakeOllama, explain_reply
-
-FULL = explain_reply((1, "một"), (2, "hai"), (3, "ba"), (4, "bốn"))
-
-
-def _post(settings, fake, body):
-    with TestClient(create_app(settings, fake), headers={"X-TripMate-Ai-Key": "test-key"}) as c:
-        return c.post("/v1/explain-itinerary", json=body)
+from app.prompts import build_messages, build_user_prompt, response_schema
+from app.schemas import ExplanationRequest
+from tests.conftest import itinerary_payload
+from tests.fake_ollama import FakeOllama
 
 
-def test_parse_ok():
-    assert parse_explanations(explain_reply((1, "x")), {1}) == {1: "x"}
+def explain(client: TestClient, payload: dict | None = None):
+    return client.post("/v1/explain-itinerary", json=payload or itinerary_payload())
 
 
-def test_parse_strips_think_block_and_prose():
-    raw = '<think>hmm</think>Đây là kết quả: ' + explain_reply((1, "x")) + " xong"
-    assert parse_explanations(raw, {1}) == {1: "x"}
+def test_returns_one_vietnamese_explanation_per_item_with_input_ids(client: TestClient) -> None:
+    response = explain(client)
+
+    assert response.status_code == 200, response.text
+    items = response.json()["items"]
+    assert [(i["sequenceNo"], i["poiId"]) for i in items] == [(1, 12), (2, None), (3, 28)]
+    assert all(set(i) == {"sequenceNo", "poiId", "friendlyExplanation"} for i in items)
+    assert all(0 < len(i["friendlyExplanation"]) <= 500 for i in items)
 
 
-@pytest.mark.parametrize(
-    "raw",
-    ["not json", "[]", '{"items": "x"}', explain_reply((1, "x")), explain_reply((1, " "), (2, "y"))],
-)
-def test_parse_rejects_bad_output(raw):
-    with pytest.raises(ValueError):
-        parse_explanations(raw, {1, 2})
+def test_asks_ollama_for_structured_json_without_thinking(client: TestClient, fake: FakeOllama) -> None:
+    explain(client)
+
+    body = fake.last_chat_body
+    assert body["think"] is False
+    assert body["stream"] is False
+    assert body["format"]["properties"]["items"]["minItems"] == 3
+    assert body["model"] == "qwen3:1.7b"
 
 
-def test_ignores_unknown_sequence_numbers():
-    assert parse_explanations(explain_reply((1, "x"), (99, "z")), {1}) == {1: "x"}
+def test_misnumbered_items_are_aligned_by_position(client: TestClient, fake: FakeOllama) -> None:
+    fake.chat_mode = "misnumbered"
+
+    items = explain(client).json()["items"]
+
+    assert [i["sequenceNo"] for i in items] == [1, 2, 3]
 
 
-def test_retries_once_then_succeeds(settings, explain_body):
-    fake = FakeOllama(["garbage", FULL])
-    r = _post(settings, fake, explain_body)
-    assert r.status_code == 200
-    assert len(fake.chat_calls) == 2
-    assert "Lần trả lời trước không hợp lệ" in fake.chat_calls[1][1]
+def test_chinese_output_is_rejected_and_retried(client: TestClient, fake: FakeOllama) -> None:
+    fake.chat_modes_queue = ["cjk", "ok"]
+
+    response = explain(client)
+
+    assert response.status_code == 200
+    assert fake.chat_calls == 2
+    assert "Lưu ý: lần trước" in fake.last_chat_body["messages"][-1]["content"]
 
 
-def test_gives_502_after_retries_exhausted(settings, explain_body):
-    r = _post(settings, FakeOllama(["garbage", "still garbage"]), explain_body)
-    assert r.status_code == 502
+def test_think_block_is_stripped(client: TestClient, fake: FakeOllama) -> None:
+    fake.chat_mode = "with_think"
+
+    assert explain(client).status_code == 200
 
 
-def test_prompt_converts_utc_to_vietnam_time(settings, explain_body):
-    fake = FakeOllama([FULL])
-    _post(settings, fake, explain_body)
-    user = fake.chat_calls[0][1]
-    assert "08:30-09:30" in user  # 01:30Z -> 8:30 giờ VN
-    assert "[nghỉ]" in user
+def test_persistently_invalid_output_returns_422_so_backend_does_not_retry(
+    client: TestClient, fake: FakeOllama
+) -> None:
+    fake.chat_mode = "missing_item"
+
+    response = explain(client)
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": "The model output was invalid."}
+    assert fake.chat_calls == 2
 
 
-def test_rest_item_has_null_poi_id(settings, explain_body):
-    items = _post(settings, FakeOllama([FULL]), explain_body).json()["items"]
-    assert items[2]["poiId"] is None
-    assert [i["sequenceNo"] for i in items] == [1, 2, 3, 4]
+def test_non_json_model_output_returns_422(client: TestClient, fake: FakeOllama) -> None:
+    fake.chat_mode = "not_json"
+
+    assert explain(client).status_code == 422
 
 
-def test_unknown_timezone_falls_back(settings, explain_body):
-    explain_body["context"]["timeZoneId"] = "Mars/Olympus"
-    fake = FakeOllama([FULL])
-    assert _post(settings, fake, explain_body).status_code == 200
-    assert "08:30-09:30" in fake.chat_calls[0][1]
+def test_overlong_explanations_are_trimmed_to_500_characters(client: TestClient, fake: FakeOllama) -> None:
+    fake.chat_mode = "too_long"
+
+    items = explain(client).json()["items"]
+
+    assert all(len(i["friendlyExplanation"]) <= 500 for i in items)
+    assert all(i["friendlyExplanation"].endswith(".") for i in items)
 
 
-def test_empty_items_is_422(settings, explain_body):
-    explain_body["items"] = []
-    assert _post(settings, FakeOllama(), explain_body).status_code == 422
+def test_prompt_uses_local_time_and_vietnamese_labels() -> None:
+    prompt = build_user_prompt(ExplanationRequest.model_validate(itinerary_payload()))
+
+    assert '"den":"08:30"' in prompt  # 01:30 UTC = 08:30 giờ Việt Nam
+    assert "Bảo tàng Điêu khắc Chăm" in prompt
+    assert "nghỉ ngơi" in prompt
+
+
+def test_response_schema_pins_the_item_count() -> None:
+    schema = response_schema(4)
+
+    assert schema["properties"]["items"]["minItems"] == 4
+    assert schema["properties"]["items"]["maxItems"] == 4
+
+
+def test_prompt_restores_diacritics_of_accentless_preferences() -> None:
+    payload = itinerary_payload()
+    payload["context"]["preferenceTokens"] = ["am thuc", "van hoa"]  # đúng như BE gửi sau khi chuẩn hóa
+
+    prompt = build_user_prompt(ExplanationRequest.model_validate(payload))
+
+    assert '"soThich":["ẩm thực","văn hóa"]' in prompt
+
+
+# ---------- Tiếng Anh (language = "en") ----------
+
+
+def _english_payload() -> dict:
+    payload = itinerary_payload()
+    payload["language"] = "en"
+    return payload
+
+
+def test_language_defaults_to_vietnamese_when_the_backend_does_not_send_it() -> None:
+    assert ExplanationRequest.model_validate(itinerary_payload()).language == "vi"
+
+
+def test_english_request_uses_an_english_prompt_with_the_same_data() -> None:
+    request = ExplanationRequest.model_validate(_english_payload())
+    system, user = build_messages(request)
+
+    assert "Write only in English" in system
+    assert "tiếng Việt" not in system
+    assert '"arrival":"08:30"' in user  # giờ địa phương như bản tiếng Việt
+    assert '"kind":"rest"' in user and '"name":"Free time"' in user
+    assert "Bảo tàng Điêu khắc Chăm" in user  # tên riêng giữ nguyên
+
+
+def test_vietnamese_prompt_is_unchanged_by_the_language_option() -> None:
+    system, user = build_messages(ExplanationRequest.model_validate(itinerary_payload()))
+
+    assert "Chỉ viết bằng tiếng Việt" in system
+    assert '"den":"08:30"' in user
+
+
+def test_api_explains_in_english(client: TestClient, fake: FakeOllama) -> None:
+    response = explain(client, _english_payload())
+
+    assert response.status_code == 200, response.text
+    assert "Write only in English" in fake.last_chat_body["messages"][0]["content"]
+
+
+def test_api_rejects_an_unsupported_language(client: TestClient) -> None:
+    payload = itinerary_payload()
+    payload["language"] = "fr"
+
+    assert explain(client, payload).status_code == 422
+
+
+def test_english_retry_hint_is_in_english(client: TestClient, fake: FakeOllama) -> None:
+    fake.chat_modes_queue = ["cjk", "ok"]
+
+    assert explain(client, _english_payload()).status_code == 200
+    assert "Note: the previous output was invalid" in fake.last_chat_body["messages"][-1]["content"]

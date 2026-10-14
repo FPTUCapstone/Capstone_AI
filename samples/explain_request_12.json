@@ -1,0 +1,211 @@
+{
+  "items": [
+    {
+      "sequenceNo": 1,
+      "poiId": 101868,
+      "poiName": "Chùa Báo Ân",
+      "categoryName": "Pagoda",
+      "tagNames": [
+        "Buddhism"
+      ],
+      "kind": "visit",
+      "isMandatory": true,
+      "plannedArrivalUtc": "2026-10-20T00:20:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T01:20:00+00:00",
+      "stayDurationMinutes": 60,
+      "estimatedCost": 0,
+      "travelDurationToNextMinutes": 11,
+      "cspRecommendationReason": "Mandatory location"
+    },
+    {
+      "sequenceNo": 2,
+      "poiId": 101324,
+      "poiName": "Small waterfall",
+      "categoryName": "Viewpoint",
+      "tagNames": [
+        "views"
+      ],
+      "kind": "visit",
+      "isMandatory": true,
+      "plannedArrivalUtc": "2026-10-20T01:41:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T02:01:00+00:00",
+      "stayDurationMinutes": 20,
+      "estimatedCost": null,
+      "travelDurationToNextMinutes": 8,
+      "cspRecommendationReason": "Mandatory location"
+    },
+    {
+      "sequenceNo": 3,
+      "poiId": 101911,
+      "poiName": "Đồn Nam Chơn",
+      "categoryName": "Historic site",
+      "tagNames": [
+        "history"
+      ],
+      "kind": "visit",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T02:19:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T03:04:00+00:00",
+      "stayDurationMinutes": 45,
+      "estimatedCost": 90000,
+      "travelDurationToNextMinutes": 0,
+      "cspRecommendationReason": "Suggested nearby location"
+    },
+    {
+      "sequenceNo": 4,
+      "poiId": null,
+      "poiName": null,
+      "categoryName": null,
+      "tagNames": [],
+      "kind": "rest",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T03:04:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T03:34:00+00:00",
+      "stayDurationMinutes": 30,
+      "estimatedCost": null,
+      "travelDurationToNextMinutes": 7,
+      "cspRecommendationReason": "Free/rest time"
+    },
+    {
+      "sequenceNo": 5,
+      "poiId": 101789,
+      "poiName": "Son Tra Ocean View Pool & Spa",
+      "categoryName": "Công viên",
+      "tagNames": [
+        "dạo bộ"
+      ],
+      "kind": "visit",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T03:51:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T04:21:00+00:00",
+      "stayDurationMinutes": 30,
+      "estimatedCost": 0,
+      "travelDurationToNextMinutes": 15,
+      "cspRecommendationReason": "Suggested nearby location"
+    },
+    {
+      "sequenceNo": 6,
+      "poiId": 101656,
+      "poiName": "Nune (smoothie)",
+      "categoryName": "Quán cà phê",
+      "tagNames": [],
+      "kind": "visit",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T04:46:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T05:31:00+00:00",
+      "stayDurationMinutes": 45,
+      "estimatedCost": 40000,
+      "travelDurationToNextMinutes": 10,
+      "cspRecommendationReason": "Suggested nearby location"
+    },
+    {
+      "sequenceNo": 7,
+      "poiId": 101406,
+      "poiName": "Danang Moments",
+      "categoryName": "Nhà hàng",
+      "tagNames": [],
+      "kind": "visit",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T05:51:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T06:51:00+00:00",
+      "stayDurationMinutes": 60,
+      "estimatedCost": 85000,
+      "travelDurationToNextMinutes": 14,
+      "cspRecommendationReason": "Suggested nearby location"
+    },
+    {
+      "sequenceNo": 8,
+      "poiId": 100773,
+      "poiName": "Goom Vegan",
+      "categoryName": "Restaurant",
+      "tagNames": [
+        "pizza",
+        "tea",
+        "Vietnamese food"
+      ],
+      "kind": "rest",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T07:15:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T07:45:00+00:00",
+      "stayDurationMinutes": 30,
+      "estimatedCost": null,
+      "travelDurationToNextMinutes": 15,
+      "cspRecommendationReason": "Suggested rest stop"
+    },
+    {
+      "sequenceNo": 9,
+      "poiId": 101096,
+      "poiName": "Dragon's Head",
+      "categoryName": "Attraction",
+      "tagNames": [],
+      "kind": "visit",
+      "isMandatory": true,
+      "plannedArrivalUtc": "2026-10-20T08:10:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T09:40:00+00:00",
+      "stayDurationMinutes": 90,
+      "estimatedCost": 145000,
+      "travelDurationToNextMinutes": 14,
+      "cspRecommendationReason": "Mandatory location"
+    },
+    {
+      "sequenceNo": 10,
+      "poiId": 101890,
+      "poiName": "Tượng Phật Thích Ca Mâu Ni",
+      "categoryName": "Public art",
+      "tagNames": [
+        "art",
+        "Buddhism"
+      ],
+      "kind": "visit",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T10:04:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T10:19:00+00:00",
+      "stayDurationMinutes": 15,
+      "estimatedCost": 0,
+      "travelDurationToNextMinutes": 12,
+      "cspRecommendationReason": "Suggested nearby location"
+    },
+    {
+      "sequenceNo": 11,
+      "poiId": 101323,
+      "poiName": "Son Tra view",
+      "categoryName": "Điểm ngắm cảnh",
+      "tagNames": [
+        "ngắm cảnh"
+      ],
+      "kind": "visit",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T10:41:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T11:01:00+00:00",
+      "stayDurationMinutes": 20,
+      "estimatedCost": 0,
+      "travelDurationToNextMinutes": 0,
+      "cspRecommendationReason": "Suggested nearby location"
+    },
+    {
+      "sequenceNo": 12,
+      "poiId": null,
+      "poiName": null,
+      "categoryName": null,
+      "tagNames": [],
+      "kind": "rest",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T11:01:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T11:31:00+00:00",
+      "stayDurationMinutes": 30,
+      "estimatedCost": null,
+      "travelDurationToNextMinutes": null,
+      "cspRecommendationReason": "Free/rest time"
+    }
+  ],
+  "context": {
+    "preferenceTokens": [
+      "am thuc",
+      "bai bien",
+      "van hoa"
+    ],
+    "startAtUtc": "2026-10-20T00:00:00+00:00",
+    "timeZoneId": "Asia/Ho_Chi_Minh",
+    "totalDurationMinutes": 713
+  }
+}

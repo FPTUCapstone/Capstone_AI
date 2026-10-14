@@ -1,0 +1,145 @@
+{
+  "items": [
+    {
+      "sequenceNo": 1,
+      "poiId": 211,
+      "poiName": "Bảo tàng Điêu khắc Chăm",
+      "categoryName": "Bảo tàng",
+      "tagNames": [
+        "Chăm Pa",
+        "lịch sử",
+        "văn hóa"
+      ],
+      "kind": "visit",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T00:30:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T01:30:00+00:00",
+      "stayDurationMinutes": 60,
+      "estimatedCost": 60000,
+      "travelDurationToNextMinutes": 10,
+      "cspRecommendationReason": "Suggested nearby location"
+    },
+    {
+      "sequenceNo": 2,
+      "poiId": 101767,
+      "poiName": "Chùa Tam Thai",
+      "categoryName": "Chùa",
+      "tagNames": [
+        "Phật giáo"
+      ],
+      "kind": "visit",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T01:50:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T02:35:00+00:00",
+      "stayDurationMinutes": 45,
+      "estimatedCost": 0,
+      "travelDurationToNextMinutes": 11,
+      "cspRecommendationReason": "Suggested nearby location"
+    },
+    {
+      "sequenceNo": 3,
+      "poiId": 100935,
+      "poiName": "Art Gallery",
+      "categoryName": "Phòng tranh",
+      "tagNames": [
+        "nghệ thuật"
+      ],
+      "kind": "visit",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T02:56:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T03:26:00+00:00",
+      "stayDurationMinutes": 30,
+      "estimatedCost": 25000,
+      "travelDurationToNextMinutes": 0,
+      "cspRecommendationReason": "Suggested nearby location"
+    },
+    {
+      "sequenceNo": 4,
+      "poiId": null,
+      "poiName": null,
+      "categoryName": null,
+      "tagNames": [],
+      "kind": "rest",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T03:26:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T03:56:00+00:00",
+      "stayDurationMinutes": 30,
+      "estimatedCost": null,
+      "travelDurationToNextMinutes": 12,
+      "cspRecommendationReason": "Free/rest time"
+    },
+    {
+      "sequenceNo": 5,
+      "poiId": 101310,
+      "poiName": "Marble Mountains Museum",
+      "categoryName": "Bảo tàng",
+      "tagNames": [],
+      "kind": "visit",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T04:18:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T05:48:00+00:00",
+      "stayDurationMinutes": 90,
+      "estimatedCost": 25000,
+      "travelDurationToNextMinutes": 7,
+      "cspRecommendationReason": "Suggested nearby location"
+    },
+    {
+      "sequenceNo": 6,
+      "poiId": 101083,
+      "poiName": "Quán Tý",
+      "categoryName": "Nhà hàng",
+      "tagNames": [
+        "cà phê",
+        "món Việt"
+      ],
+      "kind": "visit",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T06:05:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T07:35:00+00:00",
+      "stayDurationMinutes": 90,
+      "estimatedCost": 160000,
+      "travelDurationToNextMinutes": 0,
+      "cspRecommendationReason": "Suggested nearby location"
+    },
+    {
+      "sequenceNo": 7,
+      "poiId": null,
+      "poiName": null,
+      "categoryName": null,
+      "tagNames": [],
+      "kind": "rest",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T07:35:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T08:05:00+00:00",
+      "stayDurationMinutes": 30,
+      "estimatedCost": null,
+      "travelDurationToNextMinutes": 11,
+      "cspRecommendationReason": "Free/rest time"
+    },
+    {
+      "sequenceNo": 8,
+      "poiId": 100873,
+      "poiName": "Mita Door",
+      "categoryName": "Craft workshop",
+      "tagNames": [],
+      "kind": "visit",
+      "isMandatory": false,
+      "plannedArrivalUtc": "2026-10-20T08:26:00+00:00",
+      "plannedDepartureUtc": "2026-10-20T09:41:00+00:00",
+      "stayDurationMinutes": 75,
+      "estimatedCost": 55000,
+      "travelDurationToNextMinutes": null,
+      "cspRecommendationReason": "Suggested nearby location"
+    }
+  ],
+  "context": {
+    "preferenceTokens": [
+      "am thuc",
+      "bai bien",
+      "van hoa"
+    ],
+    "startAtUtc": "2026-10-20T00:00:00+00:00",
+    "timeZoneId": "Asia/Ho_Chi_Minh",
+    "totalDurationMinutes": 605
+  }
+}
