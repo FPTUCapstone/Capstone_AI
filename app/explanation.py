@@ -5,6 +5,9 @@
 loại câu có chữ Hán/Nhật hoặc dấu câu toàn khổ (Qwen đôi khi lạc sang tiếng Trung), câu không có chữ cái nào,
 và câu không có chữ tiếng Việt nào khi request yêu cầu tiếng Việt (model lạc sang tiếng Anh).
 Kết quả không hợp lệ thì thử lại nếu còn thời gian; vẫn hỏng thì báo lỗi để BE dùng lời giải thích dự phòng.
+
+Giới hạn đã biết của kiểm tra tiếng Việt: chỉ cần một chữ có dấu, nên câu tiếng Anh mang tên POI tiếng Việt
+("Visit Chợ Hàn for local food.") vẫn đi qua. Siết lại là việc sau MVP, xem mục "Giới hạn hiện tại" trong README.
 """
 
 from __future__ import annotations

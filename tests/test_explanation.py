@@ -56,19 +56,22 @@ def test_think_block_is_stripped(client: TestClient, fake: FakeOllama) -> None:
     assert explain(client).status_code == 200
 
 
-def test_persistently_invalid_output_returns_502_so_backend_uses_fallback(client: TestClient, fake: FakeOllama) -> None:
+def test_persistently_invalid_output_returns_422_so_backend_does_not_retry(
+    client: TestClient, fake: FakeOllama
+) -> None:
     fake.chat_mode = "missing_item"
 
     response = explain(client)
 
-    assert response.status_code == 502
+    assert response.status_code == 422
+    assert response.json() == {"detail": "The model output was invalid."}
     assert fake.chat_calls == 2
 
 
-def test_non_json_output_returns_502(client: TestClient, fake: FakeOllama) -> None:
+def test_non_json_model_output_returns_422(client: TestClient, fake: FakeOllama) -> None:
     fake.chat_mode = "not_json"
 
-    assert explain(client).status_code == 502
+    assert explain(client).status_code == 422
 
 
 def test_overlong_explanations_are_trimmed_to_500_characters(client: TestClient, fake: FakeOllama) -> None:

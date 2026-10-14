@@ -30,6 +30,13 @@ def test_english_explanation_is_rejected_for_a_vietnamese_request() -> None:
         clean_explanation("Visit the Cham Museum at 08:30 because it matches your interest in culture.", "vi")
 
 
+def test_a_vietnamese_place_name_alone_passes_the_vietnamese_check() -> None:
+    """Giới hạn đã biết (MVP): kiểm tra tiếng Việt chỉ đòi một chữ có dấu, nên tên POI tiếng Việt đủ để một câu
+    tiếng Anh đi qua. Siết lại (mask tên POI rồi đòi tín hiệu tiếng Việt thật) là việc sau MVP, xem mục "Giới hạn
+    hiện tại" trong README. Khi siết, test này phải đổi theo cùng lúc với README."""
+    assert clean_explanation("Visit Chợ Hàn for local food.", "vi") == "Visit Chợ Hàn for local food."
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -76,12 +83,12 @@ def test_english_output_for_a_vietnamese_request_is_retried(client: TestClient, 
     assert fake.chat_calls == 2
 
 
-def test_persistently_english_output_returns_502(client: TestClient, fake: FakeOllama) -> None:
+def test_persistently_english_output_returns_422(client: TestClient, fake: FakeOllama) -> None:
     fake.chat_mode = "english"
 
     response = client.post("/v1/explain-itinerary", json=itinerary_payload())
 
-    assert response.status_code == 502
+    assert response.status_code == 422
     assert fake.chat_calls == 2
 
 

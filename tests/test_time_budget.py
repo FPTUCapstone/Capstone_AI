@@ -99,7 +99,7 @@ def test_no_retry_when_less_than_the_minimum_attempt_time_is_left(
     with client:
         response = client.post("/v1/explain-itinerary", json=itinerary_payload())
 
-    assert response.status_code == 502
+    assert response.status_code == 422
     assert fake.chat_calls == 1
     assert read_timeouts == [pytest.approx(BUDGET)]
 

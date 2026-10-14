@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import json
 import threading
 from collections.abc import Iterator
 
@@ -111,6 +112,60 @@ def test_poi_embeddings_are_cached_between_requests(client: TestClient, fake: Fa
 
     assert first == 1 + 1 + len(CANDIDATES)
     assert fake.embedded_texts == first  # lần hai lấy hết từ cache
+
+
+def test_successful_embedding_batches_are_cached_before_a_later_batch_times_out(settings: Settings) -> None:
+    embedded_batches: list[list[str]] = []
+    timeouts: list[float] = []
+
+    async def embed_with_one_timeout(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/embed"
+        inputs = json.loads(request.content)["input"]
+        embedded_batches.append(inputs)
+        timeouts.append(request.extensions["timeout"]["read"])
+        if len(embedded_batches) == 2:
+            raise httpx.ReadTimeout("slow", request=request)
+        await asyncio.sleep(0.01)
+        return httpx.Response(200, json={"embeddings": [fake_embedding(text) for text in inputs]})
+
+    candidates = [poi(index, f"POI {index}", "Danh mục", [f"tag {index}"]) for index in range(1, 36)]
+    http = httpx.AsyncClient(transport=httpx.MockTransport(embed_with_one_timeout), base_url=settings.ollama_base_url)
+    with TestClient(create_app(settings, http_client=http)) as test_client:
+        test_client.headers[API_KEY_HEADER] = TEST_KEY
+        payload = {"preferenceTokens": ["biển"], "candidates": candidates}
+
+        first = test_client.post("/v1/rank-pois", json=payload)
+        second = test_client.post("/v1/rank-pois", json=payload)
+
+    assert first.status_code == 504
+    assert second.status_code == 200, second.text
+    assert len(embedded_batches) == 3
+    assert len(embedded_batches[0]) == 32
+    assert embedded_batches[2] == embedded_batches[1]
+    assert timeouts[1] < timeouts[0]
+
+
+def test_embedding_dimensions_must_match_across_batches(settings: Settings) -> None:
+    calls = 0
+
+    async def embed_with_different_dimensions(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        inputs = json.loads(request.content)["input"]
+        dimension = 2 if calls == 1 else 3
+        return httpx.Response(200, json={"embeddings": [[1.0] * dimension for _ in inputs]})
+
+    candidates = [poi(index, f"POI {index}", "Danh mục", [f"tag {index}"]) for index in range(1, 36)]
+    http = httpx.AsyncClient(
+        transport=httpx.MockTransport(embed_with_different_dimensions), base_url=settings.ollama_base_url
+    )
+    with TestClient(create_app(settings, http_client=http), raise_server_exceptions=False) as test_client:
+        test_client.headers[API_KEY_HEADER] = TEST_KEY
+        response = test_client.post(
+            "/v1/rank-pois", json={"preferenceTokens": ["biển"], "candidates": candidates}
+        )
+
+    assert response.status_code == 502
 
 
 def test_scores_are_deterministic(client: TestClient) -> None:

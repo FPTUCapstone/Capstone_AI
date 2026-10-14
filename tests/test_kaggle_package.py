@@ -43,6 +43,8 @@ def test_build_creates_a_private_dataset_and_a_private_gpu_kernel(tmp_path):
     assert kernel_meta["title"] == "tripmate-explainer-qlora"
     assert kernel_meta["is_private"] == "true" and kernel_meta["enable_gpu"] == "true"
     assert kernel_meta["enable_internet"] == "true" and kernel_meta["machine_shape"] == "NvidiaTeslaT4"
+    # Image Kaggle cố định: nếu không, torch, CUDA và driver trôi theo thời gian.
+    assert kernel_meta["docker_image_pinning_type"] == "original"
     assert kernel_meta["dataset_sources"] == [ids["dataset"]]
     assert 'print("kernel")' in (out / "kernel" / kernel_meta["code_file"]).read_text(encoding="utf-8")
 

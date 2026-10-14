@@ -22,7 +22,7 @@ Capstone_BE (api) ──HTTP nội bộ + X-TripMate-Ai-Key──> tripmate-ai (
 - **Giải thích:** dựng prompt tiếng Việt (cùng quy tắc với prompt Gemini hiện có), gọi Qwen3 với
   `format` = JSON schema và `think: false`, rồi kiểm tra đầu ra: đủ số mục, câu không rỗng, tối đa 500 ký tự,
   không lẫn chữ Hán hay dấu câu toàn khổ (`，。`), và ở chế độ `"vi"` phải có ít nhất một chữ cái tiếng Việt. Hỏng
-  thì thử lại trong thời gian còn lại; vẫn hỏng thì trả 502 để BE dùng lời giải thích dự phòng.
+  thì thử lại trong thời gian còn lại; vẫn hỏng thì trả 422 để BE dùng lời giải thích dự phòng mà không gọi lại service.
 - **Sở thích bị bỏ dấu:** BE chuẩn hóa sở thích thành chữ không dấu ("van hoa"). Service khôi phục dấu, vì
   embedding và LLM hiểu tiếng Việt có dấu tốt hơn nhiều: trước hết từ tag/danh mục có dấu của chính các POI trong
   request, rồi từ từ điển du lịch [`app/vocabulary.py`](app/vocabulary.py) (nhãn sở thích của web, danh mục và tag
@@ -65,12 +65,13 @@ Giới hạn đầu vào (rộng hơn giới hạn dữ liệu của BE, chỉ �
 | --- | --- | --- | --- |
 | 401 | Sai hoặc thiếu khóa | `InvalidResponse` | `InvalidResponse` |
 | 413 | Body lớn hơn 1 MiB | `InvalidResponse` | `InvalidResponse` |
-| 422 | Request sai định dạng hoặc vượt giới hạn ở trên | `InvalidResponse` | `InvalidResponse` |
-| 502 | Model trả lời sai sau khi đã thử lại, hoặc Ollama trả dữ liệu hỏng / lỗi 4xx (trừ 404) | `ServerError` | `ServerError`, dùng lời giải thích dự phòng |
+| 422 | Request sai định dạng/vượt giới hạn; riêng giải thích: output model vẫn sai sau khi service đã tự thử lại | `InvalidResponse` | `InvalidResponse`, dùng lời giải thích dự phòng ngay |
+| 502 | Ollama trả dữ liệu hỏng hoặc lỗi 4xx (trừ 404) | `ServerError` | `ServerError` (thử lại một lần) |
 | 503 | Ollama không chạy hoặc chưa tải model; riêng giải thích: model bận (xem `LLM_MAX_CONCURRENCY`) | `ServerError` | `ServerError` (thử lại một lần) |
 | 504 | Model không trả lời kịp | `ServerError` (log `outcome=server-error`) | `Timeout` |
 
-BE chỉ thử lại phía giải thích và chỉ với 503 (hoặc 429); 502, 504 và mọi lỗi xếp hạng đều dùng dự phòng ngay.
+BE chỉ thử lại phía giải thích với 429, 502 hoặc 503. Mã 422 cho output model không hợp lệ và mã 504 timeout
+đều dùng dự phòng ngay; mọi lỗi xếp hạng cũng dùng dự phòng ngay.
 Log xếp hạng bên BE chỉ ghi `outcome`, không ghi mã HTTP:
 sai khóa (401) trông giống hệt `invalid-response` do response hỏng, nên khi gặp `invalid-response` hãy xem log của
 service này. Log giải thích bên BE có ghi `httpStatus`.
@@ -167,7 +168,21 @@ Script đo cả mẫu nhỏ (`rank_request.json` 15 ứng viên, `explain_reques
 (lịch trình cả ngày 720 phút ở Đà Nẵng, có mục nghỉ). Mỗi dòng kết quả ghi tên mẫu, lần đầu, median, p95, max và số lần
 lỗi. Mẫu cỡ BE được tạo từ danh mục POI của `training/llm` bằng `python scripts/make_backend_samples.py`; test kiểm tra
 file trong `samples/` khớp với script. Số liệu tham khảo trên GPU laptop (RTX 3050 4 GB): lịch trình 8 mục mất
-6–7 giây và đôi khi chạm hạn 9 giây của service (504, BE dùng lời giải thích dự phòng).
+6–7 giây và đôi khi chạm hạn 9 giây của service (504, BE dùng lời giải thích dự phòng). Máy không có GPU thì chậm
+hơn nhiều: mốc đo trên 4 vCPU ở [CPU benchmark](training/llm/README.md#cpu-benchmark-mốc-4-vcpu) cho thấy chỉ lịch
+trình 2 mục tiếng Anh (8,6 giây) lọt hạn, còn lịch trình 8 mục mất 48–57 giây.
+
+Model đang nằm trên máy demo (2026-10-14): `tripmate-explainer` được tạo lại từ GGUF của kernel v5, nên khớp với
+[mốc số liệu](training/llm/README.md#kết-quả). Kiểm bằng `ollama show tripmate-explainer --modelfile`: dòng `FROM`
+phải trỏ tới blob `sha256:c8e0328489fec78760e26692394ff473149717b2003c5a0b70f0ac93fa2ded63`, đúng `ggufSha256` trong
+`status.json` của lần chạy đó. Tag `tripmate-explainer-v4` là model cũ, giữ để quay lui; xóa bằng
+`ollama rm tripmate-explainer-v4` khi không cần nữa (giải phóng ~1,1 GB trên ổ C:).
+
+Đo nhanh v5 trên GPU laptop qua đúng đường chạy của service (`training/llm/evaluate_model.py --timeout 9 --limit 20`
+trên `eval.jsonl`): 20/20 lịch trình được service nhận, 100% câu đạt quy tắc, p50 2,0 giây, p95 3,1 giây. Nhưng lần
+gọi **đầu tiên** sau `ollama create` hoặc sau khi Ollama khởi động lại mất 9,4 giây — vượt hạn 9 giây — ngay cả với
+lịch trình 2 mục, vì phải nạp 1,1 GB trọng số vào VRAM. `MODEL_WARMUP=true` của service lo việc này khi service khởi
+động; nhưng nếu nạp lại model hay restart Ollama **sau** khi service đã chạy thì phải gọi thử một lần trước khi demo.
 
 Ngưỡng theo cấu hình hiện tại của BE: giải thích dưới 10 giây (`AiExplanation__TimeoutSeconds`), xếp hạng dưới
 5 giây (`Personalization:ProviderTimeout`, biến môi trường `Personalization__ProviderTimeout`). Nếu vượt:
@@ -219,9 +234,13 @@ nên chạy được trong CI mà không cần tải model. Chạy Ollama giả 
 Service chạy được với model gốc `qwen3:1.7b`. Model giải thích đã fine-tune (`tripmate-explainer`) cho kết quả tốt
 hơn hẳn; cách huấn luyện, dữ liệu và lệnh chạy lại nằm trong [`training/llm`](training/llm).
 
+Bộ công cụ huấn luyện được ghim hết (commit llama.cpp, phiên bản Ollama, revision model gốc trên Hugging Face, thư
+viện Python, image Kaggle), và `status.json` của mỗi lần chạy ghi lại bản thật cùng checksum GGUF: xem
+[cố định phiên bản](training/llm/README.md#cố-định-phiên-bản-bộ-công-cụ).
+
 | Việc | Trạng thái | Thư mục |
 | --- | --- | --- |
-| Fine-tune Qwen3-1.7B bằng QLoRA cho lời giải thích, xuất GGUF Q4_K_M, nạp vào Ollama | **Xong** (Kaggle T4, 2026-10-12) | [`training/llm`](training/llm) |
+| Fine-tune Qwen3-1.7B bằng QLoRA cho lời giải thích, xuất GGUF Q4_K_M, nạp vào Ollama | **Xong** (Kaggle T4, kernel v5, 2026-10-14) | [`training/llm`](training/llm) |
 | Học xếp hạng (LightGBM learning-to-rank) | Chưa làm: cần đủ dữ liệu phản hồi thật từ BE | [`training/ranking`](training/ranking) |
 
 Kết quả trên tập đánh giá (tỉ lệ lịch trình mà mọi câu giải thích đều qua bộ kiểm tra; số liệu đầy đủ ở
@@ -229,18 +248,51 @@ Kết quả trên tập đánh giá (tỉ lệ lịch trình mà mọi câu gi�
 
 | Tập | `qwen3:1.7b` gốc | `tripmate-explainer` |
 | --- | ---: | ---: |
-| eval (45 lịch trình × vi/en) | 38% | **100%** |
-| unseen (20 lịch trình × vi/en, POI chưa từng gặp) | 35% | **100%** |
+| eval (45 lịch trình × vi/en) | 39% | **99%** |
+| unseen (20 lịch trình × vi/en, POI chưa từng gặp) | 32% | **98%** |
 
-Dùng model đã fine-tune: tải `tripmate-explainer-q4_k_m.gguf` và `Modelfile` từ output của kernel Kaggle, rồi
-`ollama create tripmate-explainer -f Modelfile` (chạy trong thư mục chứa file GGUF) và đặt `LLM_MODEL=tripmate-explainer`.
+Dùng model đã fine-tune với Compose:
+
+1. Tải `tripmate-explainer-q4_k_m.gguf` và `Modelfile` từ output của kernel Kaggle vào cùng một thư mục trên host
+   (mặc định `./models`; thư mục này bị Git bỏ qua).
+2. Đặt `LLM_MODEL=tripmate-explainer`, `TRIPMATE_MODEL_DIR=./models` và
+   `LLM_MODELFILE=/models/Modelfile` trong `.env`.
+3. Chạy `docker compose up -d --build`. `ollama-init` sẽ tạo model local nếu volume chưa có; các lần sau bỏ qua.
+4. Kiểm tra `curl http://127.0.0.1:8000/ready` trả về model `"tripmate-explainer":true`.
+
+Nếu `LLM_MODELFILE` để trống, `ollama-init` coi `LLM_MODEL` là model public và dùng `ollama pull` như trước. Khi dùng
+Ollama cài trực tiếp trên host thay vì Compose, vẫn chạy `ollama create tripmate-explainer -f Modelfile` trong thư mục
+chứa file GGUF.
+
+Khi chạy qua profile `ai` của repo BE, đặt `TRIPMATE_MODEL_DIR=../Capstone_AI/models` cùng hai biến model ở trên,
+chạy `docker compose --profile ai up -d --build` từ repo BE, rồi kiểm tra `/ready` bên trong container `ai` theo
+runbook `docs/operations/uc10-tripmate-ai-measurement-runbook.md` của BE (container này không publish cổng 8000 ra host).
 Vẫn phải đo độ trễ trên máy demo (CPU) theo [mục đo](#đo-độ-trễ-trên-máy-demo-bắt-buộc-trước-khi-bật-cho-người-dùng)
 trước khi bật cho người dùng: số liệu trên là của GPU T4.
 
 ## Giới hạn hiện tại
 
-- Model giải thích mới được đo chất lượng và độ trễ trên GPU T4 (Kaggle), chưa đo trên máy demo (CPU); số liệu độ
-  trễ thật phải lấy bằng `scripts/benchmark.py` trên máy demo.
+- **Kiểm tra tiếng Việt còn lỏng (giới hạn đã biết của MVP).** `clean_explanation` chỉ đòi câu có **một chữ có dấu**
+  khi request yêu cầu `vi`, mà tên POI tiếng Việt cũng tính, nên `Visit Chợ Hàn for local food.` được coi là tiếng
+  Việt và trả về cho người dùng. Bộ kiểm tra dữ liệu huấn luyện
+  ([`validate_dataset.py`](training/llm/validate_dataset.py)) cũng vậy: chiều `en` đã mask tên POI trước khi nhận
+  diện, chiều `vi` thì chưa.
+  - MVP giữ nguyên cách thử lại và lời giải thích dự phòng; hai test
+    (`test_a_vietnamese_place_name_alone_passes_the_vietnamese_check` trong `tests/test_explanation_hardening.py` và
+    `tests/test_training_data.py`) ghim đúng hành vi hiện tại, nên khi siết lại sẽ thấy ngay phải sửa những đâu.
+  - Thực tế model đã fine-tune không gặp lỗi này trên tập đánh giá (100% câu đúng ngôn ngữ), nên rủi ro còn lại là
+    model gốc `qwen3:1.7b` hoặc model mới gặp lịch trình lạ.
+  - Dữ liệu huấn luyện và đánh giá hiện tại không có câu nào lọt lưới: quét ngày 2026-10-14, cả 1.540 câu `vi` vẫn
+    còn chữ có dấu sau khi mask hết tên POI.
+  - Sau MVP, siết theo thứ tự: mask tên POI (và tag, danh mục) khỏi câu → đòi tín hiệu tiếng Việt thật ở phần còn
+    lại, ví dụ vài từ chức năng (`bạn`, `để`, `ghé`, `tại`, `lúc`, `tham quan`, `nghỉ`, `phù hợp`, `giúp`) hoặc tỷ lệ
+    từ tiếng Việt, có thể cộng thêm số từ tiếng Anh nhận ra được (`_ENGLISH_WORD` đã có bên validator), và chỉ thêm
+    thư viện nhận diện ngôn ngữ nếu chấp nhận một dependency nữa. Không siết bằng một danh sách từ cứng ngay trong
+    MVP: câu ngắn và tên riêng đa ngôn ngữ dễ gây báo sai cả hai chiều.
+- Model giải thích mới được đo chất lượng trên GPU T4 (Kaggle). Độ trễ đã có mốc CPU trên Kaggle CPU kernel 4 vCPU
+  ([CPU benchmark](training/llm/README.md#cpu-benchmark-mốc-4-vcpu)): ở cấu hình đó phần giải thích vượt hạn 9 giây
+  với gần như mọi lịch trình, nên máy demo cần GPU. Số liệu của chính máy demo vẫn phải lấy bằng
+  `scripts/benchmark.py` trên máy đó.
 - Ánh xạ điểm xếp hạng dùng ngưỡng mặc định, cần hiệu chỉnh theo dữ liệu POI thật.
 - Cache embedding nằm trong bộ nhớ, mất khi khởi động lại container (lần gọi đầu sẽ chậm hơn).
 - Không dùng output của Gemini làm dữ liệu huấn luyện: điều khoản của Google cấm dùng output để phát triển model cạnh tranh.

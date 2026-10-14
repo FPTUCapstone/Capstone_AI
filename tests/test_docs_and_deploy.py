@@ -112,6 +112,16 @@ def test_error_table_documents_body_too_large_and_model_busy() -> None:
     assert any(row.startswith("| 503") and "bận" in row for row in rows)
 
 
+def test_error_table_documents_invalid_model_output_as_non_retryable_422() -> None:
+    rows = [line for line in _lines("README.md") if line.startswith("| ")]
+    unprocessable = next(row for row in rows if row.startswith("| 422"))
+    bad_gateway = next(row for row in rows if row.startswith("| 502"))
+
+    assert "output model" in unprocessable
+    assert "dự phòng ngay" in unprocessable
+    assert "output model" not in bad_gateway
+
+
 # ---------- Phiên bản cố định ----------
 
 
@@ -125,12 +135,34 @@ def test_compose_pins_the_ollama_image() -> None:
 
 
 def test_ollama_init_skips_the_pull_when_the_model_is_already_present() -> None:
-    entrypoint = next(line for line in _compose_service("ollama-init").splitlines() if "entrypoint:" in line)
+    script = _read("scripts/ollama-init.sh")
+    show = script.index('if ollama show "$LLM_MODEL"')
+    pull = script.index('ollama pull "$LLM_MODEL"')
 
-    assert "ollama show" in entrypoint
-    assert "ollama pull" in entrypoint
-    assert entrypoint.index("ollama show") < entrypoint.index("ollama pull")
-    assert "$$M" in entrypoint  # $$ để Compose không tự thay biến của vòng lặp shell
+    assert show < pull
+    assert "exit 0" in script[show:pull]
+
+
+def test_ollama_init_can_create_a_local_llm_from_a_read_only_model_mount() -> None:
+    service = _compose_service("ollama-init")
+    script = _read("scripts/ollama-init.sh")
+
+    assert "LLM_MODELFILE:" in service
+    assert ":/models:ro" in service
+    assert "scripts/ollama-init.sh" in service
+    assert 'ollama show "$LLM_MODEL"' in script
+    assert 'ollama create "$LLM_MODEL"' in script
+    assert 'ollama pull "$LLM_MODEL"' in script
+    assert "Local LLM Modelfile not found" in script
+
+
+def test_readme_documents_automatic_local_model_import() -> None:
+    text = _read("README.md")
+
+    assert "TRIPMATE_MODEL_DIR" in text
+    assert "LLM_MODELFILE=/models/Modelfile" in text
+    assert "docker compose up -d --build" in text
+    assert '"tripmate-explainer":true' in text
 
 
 def test_dockerfile_base_image_has_a_patch_version() -> None:
@@ -154,6 +186,56 @@ def test_starlette_is_pinned_because_fastapi_only_gives_a_range() -> None:
     names = {_requirement_name(line) for line in _requirement_lines("requirements.txt")}
 
     assert "starlette" in names
+
+
+KAGGLE_KERNELS = ("training/llm/kaggle/run_kernel.py", "training/llm/kaggle/bench_cpu.py")
+
+
+@pytest.mark.parametrize("relative", KAGGLE_KERNELS)
+def test_the_kaggle_kernels_install_nothing_with_a_version_range(relative: str) -> None:
+    # Cùng một commit chạy hai ngày khác nhau không được lấy hai bộ thư viện khác nhau.
+    for line in _lines(relative):
+        if "pip install" in line:
+            assert ">=" not in line and "<" not in line, line
+
+
+@pytest.mark.parametrize("relative", KAGGLE_KERNELS)
+def test_the_kaggle_kernels_pin_and_verify_the_ollama_installer(relative: str) -> None:
+    text = _read(relative)
+    install_block = text[text.index('if shutil.which("ollama") is None:') :]
+
+    assert "https://ollama.com/install.sh" not in text
+    assert "OLLAMA_INSTALLER_URL" in text and "/install.sh" in text
+    assert "OLLAMA_INSTALLER_SHA256" in text
+    assert "sha256sum -c -" in text
+    assert "OLLAMA_VERSION={OLLAMA_VERSION}" in text
+    assert install_block.index("curl -fsSL") < install_block.index("sha256sum -c -")
+    assert install_block.index("sha256sum -c -") < install_block.index("OLLAMA_VERSION={OLLAMA_VERSION} sh")
+
+
+def test_the_training_readme_documents_the_pinned_toolchain() -> None:
+    text = _read("training/llm/README.md")
+
+    for needle in (
+        "LLAMA_CPP_COMMIT",
+        "BASE_HF_REVISION",
+        "OLLAMA_VERSION",
+        "OLLAMA_INSTALLER_SHA256",
+        "CMAKE_VERSION",
+        "ggufSha256",
+    ):
+        assert needle in text, needle
+    assert "releases/download/v0.40.3/install.sh" in text
+    assert "docker_image_pinning_type" in text
+
+
+def test_the_training_readme_documents_verification_and_the_cpu_baseline() -> None:
+    text = _read("training/llm/README.md")
+
+    assert "kaggle/verify_output.py" in text
+    assert "đúng đủ 11 bước" in text
+    assert "CPU benchmark" in text and "4 vCPU" in text
+    assert "c8e0328489fec78760e26692394ff473149717b2003c5a0b70f0ac93fa2ded63" in text
 
 
 # ---------- Model ----------
@@ -264,3 +346,12 @@ def test_readme_says_the_be_profile_forwards_tuning_variables_and_needs_https_of
 
     assert "LLM_NUM_CTX" in section
     assert "HTTPS" in section
+
+
+def test_readme_records_the_loose_vietnamese_check_as_a_known_limitation() -> None:
+    # Hành vi lỏng này được hai test ghim lại; README phải nói rõ nó và cách siết sau MVP, để ai sửa cũng thấy ngay.
+    section = _readme_section("Giới hạn hiện tại")
+
+    assert "Visit Chợ Hàn for local food." in section
+    assert "clean_explanation" in section
+    assert "mask tên POI" in section

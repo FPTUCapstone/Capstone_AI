@@ -13,3 +13,4 @@ service-account*.json
 training/**/outputs/
 training/**/data/
 training/**/work/
+/models/

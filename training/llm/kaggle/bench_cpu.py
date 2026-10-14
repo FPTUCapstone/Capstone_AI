@@ -12,6 +12,7 @@ Kết quả trong /kaggle/working: bench.jsonl (từng lần gọi), bench_summa
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -31,6 +32,11 @@ REPO = Path("/tmp/repo")
 OLLAMA = os.environ.get("TRIPMATE_BENCH_OLLAMA", "http://127.0.0.1:11434")
 BASE_MODEL = "qwen3:1.7b"
 TUNED_MODEL = "tripmate-explainer"
+# Cùng phiên bản với kernel huấn luyện (run_kernel.py): số liệu tốc độ phụ thuộc phiên bản Ollama.
+OLLAMA_VERSION = "0.40.3"
+OLLAMA_INSTALLER = Path(f"/tmp/ollama-install-v{OLLAMA_VERSION}.sh")
+OLLAMA_INSTALLER_URL = f"https://github.com/ollama/ollama/releases/download/v{OLLAMA_VERSION}/install.sh"
+OLLAMA_INSTALLER_SHA256 = "25f64b810b947145095956533e1bdf56eacea2673c55a7e586be4515fc882c9f"
 ITEM_COUNTS = (2, 4, 6, 8)
 LANGUAGES = ("vi", "en")
 RUNS = 3
@@ -109,6 +115,16 @@ def _ns_to_s(value: int | None) -> float:
     return (value or 0) / 1e9
 
 
+def record_gguf_provenance(gguf: Path) -> None:
+    """Record the exact model file measured by this benchmark."""
+    digest = hashlib.sha256()
+    with gguf.open("rb") as file:
+        for chunk in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(chunk)
+    STATUS["gguf"] = str(gguf)
+    STATUS["ggufSha256"] = digest.hexdigest()
+
+
 def measure(model: str, case: dict[str, Any], first_call: bool) -> dict[str, Any]:
     sys.path.insert(0, str(REPO))
     from app.explanation import InvalidModelOutputError, context_size, max_output_tokens, parse_model_output
@@ -166,12 +182,15 @@ def setup() -> None:
     ggufs = sorted(INPUT.rglob("tripmate-explainer-q4_k_m.gguf"))
     if not ggufs:
         raise FileNotFoundError(f"No tripmate-explainer-q4_k_m.gguf under {INPUT}")
-    STATUS["gguf"] = str(ggufs[0])
+    record_gguf_provenance(ggufs[0])
     STATUS["cpu_count"] = os.cpu_count()
 
     if shutil.which("ollama") is None:
         run("(apt-get -qq update && apt-get -qq install -y zstd pciutils) || true")
-        run("curl -fsSL https://ollama.com/install.sh | sh")
+        run(f"curl -fsSL {OLLAMA_INSTALLER_URL} -o {OLLAMA_INSTALLER}")
+        run(f"echo '{OLLAMA_INSTALLER_SHA256}  {OLLAMA_INSTALLER}' | sha256sum -c -")
+        STATUS["ollamaInstallerSha256"] = OLLAMA_INSTALLER_SHA256
+        run(f"OLLAMA_VERSION={OLLAMA_VERSION} sh {OLLAMA_INSTALLER}")
     environment = dict(os.environ, OLLAMA_HOST="127.0.0.1:11434", OLLAMA_MODELS="/tmp/ollama-models", OLLAMA_NUM_PARALLEL="1")
     subprocess.Popen(["ollama", "serve"], env=environment, stdout=open("/tmp/ollama.log", "w"), stderr=subprocess.STDOUT)
     for _ in range(60):
@@ -182,7 +201,10 @@ def setup() -> None:
             time.sleep(2)
     else:
         raise RuntimeError("ollama serve did not start")
-    run("ollama --version")
+    # Ghi lại bản thật (bộ cài có thể không còn phát hành OLLAMA_VERSION, hoặc máy đã có sẵn bản khác).
+    words = subprocess.run("ollama --version", shell=True, check=False, capture_output=True, text=True).stdout.split()
+    log(f"ollama: {' '.join(words)}")
+    STATUS["ollamaVersion"] = words[-1] if words else ""
     run(f"ollama pull {BASE_MODEL}")
     base_modelfile = subprocess.run(
         ["ollama", "show", BASE_MODEL, "--modelfile"], check=True, capture_output=True, text=True
