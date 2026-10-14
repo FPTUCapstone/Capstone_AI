@@ -150,6 +150,18 @@ def test_validator_accepts_a_good_record():
     assert validate_dataset.check_record(_good_record(), CATALOG) == []
 
 
+def test_a_vietnamese_place_name_alone_passes_the_vietnamese_check():
+    """Cùng giới hạn đã biết với app/explanation.py: một câu tiếng Anh mang tên POI tiếng Việt ("Visit Chợ Hàn for
+    local food.") vẫn được coi là tiếng Việt. Bộ kiểm tra đã mask tên POI cho chiều "en" nhưng chưa cho chiều "vi";
+    làm nốt là việc sau MVP (xem README)."""
+    record = _good_record()
+    index = _first_visit_index(record)
+    name = record["request"]["items"][index]["poiName"]
+    record["explanations"][index] = f"Visit {name} for local food."
+
+    assert validate_dataset.check_record(record, CATALOG) == []
+
+
 @pytest.mark.parametrize(
     "text",
     [

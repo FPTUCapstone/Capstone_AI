@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 
 from training.llm.kaggle import bench_cpu, package
@@ -55,6 +56,17 @@ def test_summary_flags_sizes_over_the_service_budget():
     assert row["within_budget"] is False
 
 
+def test_records_the_checksum_of_the_benchmarked_gguf(tmp_path, monkeypatch):
+    gguf = tmp_path / "model.gguf"
+    gguf.write_bytes(b"v5 weights")
+    monkeypatch.setattr(bench_cpu, "STATUS", {})
+
+    bench_cpu.record_gguf_provenance(gguf)
+
+    assert bench_cpu.STATUS["gguf"] == str(gguf)
+    assert bench_cpu.STATUS["ggufSha256"] == hashlib.sha256(b"v5 weights").hexdigest()
+
+
 def test_bench_kernel_runs_on_cpu_and_reads_the_trained_model_from_the_training_kernel(tmp_path):
     repo = tmp_path / "repo"
     (repo / "training/llm/kaggle").mkdir(parents=True)
@@ -65,6 +77,7 @@ def test_bench_kernel_runs_on_cpu_and_reads_the_trained_model_from_the_training_
     meta = json.loads((tmp_path / "out" / "bench-kernel" / "kernel-metadata.json").read_text(encoding="utf-8"))
     assert ids["kernel"] == "someone/tripmate-explainer-cpu-bench" == meta["id"]
     assert meta["enable_gpu"] == "false" and meta["is_private"] == "true" and meta["enable_internet"] == "true"
+    assert meta["docker_image_pinning_type"] == "original"
     assert meta["dataset_sources"] == ["someone/tripmate-ai-training-bundle"]
     assert meta["kernel_sources"] == ["someone/tripmate-explainer-qlora"]
     assert (tmp_path / "out" / "bench-kernel" / meta["code_file"]).read_text(encoding="utf-8") == "print('bench')\n"

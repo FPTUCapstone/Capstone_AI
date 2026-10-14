@@ -15,14 +15,21 @@ Các bước, mỗi bước ghi vào /kaggle/working/status.json:
 Bước 2, 3 hoặc 4 lỗi thì vẫn chấm model gốc, để lần chạy nào cũng có số liệu.
 Kết quả trong /kaggle/working: adapter/, tripmate-explainer-q4_k_m.gguf, Modelfile, eval/, metrics.json, status.json.
 
+Bộ công cụ được cố định ngay trong file này (llama.cpp theo commit, Ollama theo phiên bản, model gốc theo revision
+Hugging Face, các gói Python theo bản chính xác), và status.json ghi lại ("toolchain") thứ thật sự được dùng cùng
+checksum GGUF: cùng một commit code thì chạy lại ngày khác vẫn ra cùng một model. Cách nâng một phiên bản: xem
+training/llm/README.md.
+
 Chạy thử trên máy (không GPU) bằng biến môi trường: TRIPMATE_KERNEL_INPUT, TRIPMATE_KERNEL_WORK,
 TRIPMATE_KERNEL_OLLAMA_MODELS, TRIPMATE_KERNEL_DEVICE=cpu, TRIPMATE_KERNEL_EVAL_LIMIT (số bản ghi mỗi tập).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -46,11 +53,34 @@ DATA = Path("/tmp/data")
 FT = Path("/tmp/ft")
 MERGED = Path("/tmp/merged")
 LLAMA_CPP = Path("/tmp/llama.cpp")
+LLAMA_CPP_RELEASE = "b11425"
+LLAMA_CPP_COMMIT = "e117148a41d8e9bedb72e4c6c3f003ab0fe7f857"
 BASE_HF_MODEL = "Qwen/Qwen3-1.7B"
+BASE_HF_REVISION = "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
 BASE_OLLAMA_MODEL = "qwen3:1.7b"
 TUNED_OLLAMA_MODEL = "tripmate-explainer"
 F16_GGUF = Path("/tmp/tripmate-explainer-f16.gguf")
 Q4_GGUF = Path("/tmp/tripmate-explainer-q4_k_m.gguf")
+OLLAMA_LOG = Path("/tmp/ollama.log")
+OLLAMA_VERSION = "0.40.3"
+OLLAMA_INSTALLER = Path(f"/tmp/ollama-install-v{OLLAMA_VERSION}.sh")
+OLLAMA_INSTALLER_URL = f"https://github.com/ollama/ollama/releases/download/v{OLLAMA_VERSION}/install.sh"
+OLLAMA_INSTALLER_SHA256 = "25f64b810b947145095956533e1bdf56eacea2673c55a7e586be4515fc882c9f"
+CMAKE_VERSION = "4.4.4"
+TRAINING_DEPENDENCIES = (
+    "transformers==4.57.6",
+    "peft==0.21.2",
+    "bitsandbytes==0.50.2",
+    "accelerate==1.15.0",
+)
+GGUF_CONVERSION_DEPENDENCIES = (
+    # Bản numpy có sẵn trong image Kaggle của lần chạy v4: ghim đúng bản đó để không hạ cấp numpy của torch.
+    "numpy==2.5.4",
+    "sentencepiece==0.2.2",
+    "protobuf==4.25.8",
+    "mistral-common==1.12.0",
+    "transformers==4.57.6",
+)
 STATUS: dict[str, object] = {}
 
 
@@ -64,7 +94,76 @@ def run(command: str, cwd: Path | None = None) -> None:
 
 
 def save_status() -> None:
+    WORK.mkdir(parents=True, exist_ok=True)
     (WORK / "status.json").write_text(json.dumps(STATUS, indent=2), encoding="utf-8")
+
+
+def capture(command: str) -> str:
+    """stdout của một lệnh, chuỗi rỗng nếu lệnh lỗi: ghi lại phiên bản không được làm hỏng lần chạy."""
+    try:
+        done = subprocess.run(command, shell=True, check=False, capture_output=True, text=True)
+    except OSError:
+        return ""
+    return done.stdout.strip()
+
+
+def record(**values: object) -> None:
+    """Ghi phiên bản thật của bộ công cụ vào status.json ("toolchain").
+
+    Hằng số ở đầu file cố định phiên bản trước khi chạy; mục này ghi lại thứ thật sự được dùng, để sau này đối chiếu
+    một GGUF hay một bảng điểm với đúng bộ công cụ đã tạo ra nó (xem training/llm/README.md).
+    """
+    toolchain = STATUS.get("toolchain")
+    if not isinstance(toolchain, dict):
+        toolchain = {}
+        STATUS["toolchain"] = toolchain
+    for key, value in values.items():
+        if value in (None, "", {}):
+            continue
+        if key == "pythonPackages" and isinstance(value, dict):
+            toolchain.setdefault(key, {}).update(value)
+        else:
+            toolchain[key] = value
+    save_status()
+
+
+def installed_versions(requirements: tuple[str, ...]) -> dict[str, str]:
+    """Phiên bản thật sau khi pip cài, để thấy ngay khi pip không lấy đúng bản đã cố định."""
+    from importlib.metadata import PackageNotFoundError
+    from importlib.metadata import version as installed_version
+
+    found = {}
+    for requirement in requirements:
+        name = requirement.split("==")[0]
+        try:
+            found[name] = installed_version(name)
+        except PackageNotFoundError:
+            found[name] = "missing"
+    return found
+
+
+def sha256(path: Path) -> str:
+    """Chuỗi rỗng nếu chưa có file: ghi lại checksum không được làm hỏng lần chạy."""
+    if not path.is_file():
+        return ""
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def kernel_environment() -> dict[str, str]:
+    """Image Kaggle không có số phiên bản đọc được từ bên trong, nên ghi lại những gì nhận ra được: Python, hệ điều
+    hành, torch và CUDA. Image được cố định bằng docker_image_pinning_type trong kernel-metadata.json (package.py)."""
+    environment = {"python": platform.python_version(), "platform": platform.platform()}
+    torch = capture(f"{sys.executable} -c \"import torch; print(torch.__version__, torch.version.cuda)\"")
+    if torch:
+        environment["torch"], _, environment["cuda"] = torch.partition(" ")
+    driver = capture("nvidia-smi --query-gpu=name,driver_version --format=csv,noheader")
+    if driver:
+        environment["gpu"] = driver.splitlines()[0]
+    return environment
 
 
 def stage(name: str, function) -> bool:
@@ -118,6 +217,14 @@ def preflight() -> None:
     tree = _input_tree(INPUT)
     log("input tree:\n" + "\n".join(tree[:200]))
     STATUS["input_files"] = len(tree)
+    # Phiên bản đã cố định: ghi ngay từ đầu, để lần chạy lỗi giữa đường cũng để lại dấu vết đối chiếu được.
+    record(
+        environment=kernel_environment(),
+        baseModel=BASE_HF_MODEL,
+        baseModelRevision=BASE_HF_REVISION,
+        llamaCppCommit=LLAMA_CPP_COMMIT,
+        cmakeFallbackVersion=CMAKE_VERSION,
+    )
     if find_bundle(INPUT) is None:
         raise FileNotFoundError(f"No bundle under {INPUT}")
     if EXPECT_ADAPTER and find_adapter(INPUT) is None:
@@ -147,13 +254,12 @@ def extract_bundle() -> None:
 
 
 def finetune() -> None:
-    run(
-        f"{sys.executable} -m pip install -q 'transformers>=4.51,<5' 'peft>=0.15' 'bitsandbytes>=0.45' "
-        "'accelerate>=1.6'"
-    )
+    requirements = " ".join(f"'{item}'" for item in TRAINING_DEPENDENCIES)
+    run(f"{sys.executable} -m pip install -q {requirements}")
     # Image Kaggle có sẵn torchao cũ; peft mới thấy torchao là kiểm tra phiên bản và báo lỗi khi gộp adapter.
     # Không dùng torchao, nên gỡ đi.
     run(f"{sys.executable} -m pip uninstall -y -q torchao || true")
+    record(pythonPackages=installed_versions(TRAINING_DEPENDENCIES))
 
     found = find_adapter(INPUT)
     if found is not None:
@@ -174,6 +280,7 @@ def finetune() -> None:
         run(
             f"CUDA_VISIBLE_DEVICES=0 {sys.executable} training/llm/finetune_qlora.py "
             f"--train {DATA}/train_chat.jsonl --eval {DATA}/eval_chat.jsonl --base-model {BASE_HF_MODEL} "
+            f"--base-revision {BASE_HF_REVISION} "
             f"--output-dir {FT}",
             cwd=REPO,
         )
@@ -185,6 +292,7 @@ def finetune() -> None:
 def merge_adapter() -> None:
     run(
         f"{sys.executable} training/llm/finetune_qlora.py --merge-only --device {DEVICE} "
+        f"--base-revision {BASE_HF_REVISION} "
         f"--base-model {BASE_HF_MODEL} --adapter-dir {FT / 'adapter'} --merged-dir {MERGED}",
         cwd=REPO,
     )
@@ -192,21 +300,38 @@ def merge_adapter() -> None:
 
 def convert_to_gguf() -> None:
     if not LLAMA_CPP.exists():
-        run(f"git clone --depth 1 https://github.com/ggml-org/llama.cpp {LLAMA_CPP}")
-    run(f"{sys.executable} -m pip install -q {LLAMA_CPP / 'gguf-py'} sentencepiece protobuf mistral-common")
+        run(
+            f"git clone --depth 1 --branch {LLAMA_CPP_RELEASE} "
+            f"https://github.com/ggml-org/llama.cpp {LLAMA_CPP}"
+        )
+    else:
+        # /tmp survives while a Kaggle session is alive. Refresh an existing clone instead of silently using its old HEAD.
+        run(f"git -C {LLAMA_CPP} fetch --depth 1 origin tag {LLAMA_CPP_RELEASE}")
+    run(f"git -C {LLAMA_CPP} checkout --detach {LLAMA_CPP_COMMIT}")
+    requirements = " ".join(f"'{item}'" for item in GGUF_CONVERSION_DEPENDENCIES)
+    run(f"{sys.executable} -m pip install -q {LLAMA_CPP / 'gguf-py'} {requirements}")
+    record(pythonPackages=installed_versions(GGUF_CONVERSION_DEPENDENCIES))
     run(f"{sys.executable} {LLAMA_CPP / 'convert_hf_to_gguf.py'} {MERGED} --outfile {F16_GGUF} --outtype f16")
 
 
 def quantize() -> None:
     """Lượng tử hóa GGUF f16 sang Q4_K_M (cùng mức với qwen3:1.7b) bằng llama-quantize. Ollama 0.40 chỉ lượng tử hóa
     khi import safetensors ("quantize GGUF models before importing"), nên phải làm bước này trước ollama create."""
-    run("command -v cmake || " + f"{sys.executable} -m pip install -q cmake")
+    run(f"command -v cmake || {sys.executable} -m pip install -q cmake=={CMAKE_VERSION}")
+    cmake_output = capture("cmake --version")
+    cmake_first_line = cmake_output.splitlines()[0] if cmake_output else ""
+    cmake_version = cmake_first_line.removeprefix("cmake version ").strip()
+    if not cmake_version:
+        raise RuntimeError("cmake is available but its version could not be recorded")
+    record(cmakeVersion=cmake_version)
     run(
         f"cmake -S {LLAMA_CPP} -B {LLAMA_CPP / 'build'} -DGGML_CUDA=OFF -DLLAMA_CURL=OFF -DCMAKE_BUILD_TYPE=Release "
         f"&& cmake --build {LLAMA_CPP / 'build'} --target llama-quantize -j $(nproc)"
     )
     quantizer = next(path for path in (LLAMA_CPP / "build").rglob("llama-quantize") if path.is_file())
     run(f"{quantizer} {F16_GGUF} {Q4_GGUF} Q4_K_M")
+    # Checksum của đúng file được dùng để chấm và để tạo model Ollama: đối chiếu lại một lần chạy cũ.
+    record(ggufSha256=sha256(Q4_GGUF), ggufF16Sha256=sha256(F16_GGUF))
     # Lưu ngay: bước tạo model Ollama có lỗi thì vẫn còn file GGUF đã lượng tử hóa.
     shutil.copyfile(Q4_GGUF, WORK / "tripmate-explainer-q4_k_m.gguf")
 
@@ -219,21 +344,41 @@ def _ollama_ready() -> bool:
         return False
 
 
+def _ollama_model_digest(model: str) -> str | None:
+    """Digest manifest của model kéo từ ollama.com: thẻ qwen3:1.7b có thể được đẩy lại, digest thì không đổi."""
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=10) as response:
+            tags = json.load(response)
+    except OSError:
+        return None
+    for item in tags.get("models", []):
+        if model in (item.get("name"), item.get("model")):
+            return item.get("digest")
+    return None
+
+
 def start_ollama() -> None:
     if shutil.which("ollama") is None:
         # Bộ cài Ollama cần zstd để giải nén và lspci để nhận GPU; image Kaggle có thể chưa có.
         run("(apt-get -qq update && apt-get -qq install -y zstd pciutils) || true")
-        run("curl -fsSL https://ollama.com/install.sh | sh")
+        run(f"curl -fsSL {OLLAMA_INSTALLER_URL} -o {OLLAMA_INSTALLER}")
+        run(f"echo '{OLLAMA_INSTALLER_SHA256}  {OLLAMA_INSTALLER}' | sha256sum -c -")
+        record(ollamaInstallerSha256=OLLAMA_INSTALLER_SHA256)
+        run(f"OLLAMA_VERSION={OLLAMA_VERSION} sh {OLLAMA_INSTALLER}")
     environment = dict(os.environ, OLLAMA_HOST="127.0.0.1:11434", OLLAMA_MODELS=OLLAMA_MODELS)
-    subprocess.Popen(["ollama", "serve"], env=environment, stdout=open("/tmp/ollama.log", "w"), stderr=subprocess.STDOUT)
+    subprocess.Popen(["ollama", "serve"], env=environment, stdout=OLLAMA_LOG.open("w"), stderr=subprocess.STDOUT)
     for _ in range(60):
         if _ollama_ready():
             break
         time.sleep(2)
     else:
         raise RuntimeError("ollama serve did not start")
-    run("ollama --version")
     run(f"ollama pull {BASE_OLLAMA_MODEL}")
+    # "ollama version is 0.40.3": ghi lại bản thật, vì bộ cài có thể không còn phát hành OLLAMA_VERSION. Thẻ
+    # qwen3:1.7b không cố định được, nên ghi digest manifest đã kéo về.
+    words = capture("ollama --version").split()
+    log(f"ollama: {' '.join(words)}")
+    record(ollamaVersion=words[-1] if words else "", baseOllamaDigest=_ollama_model_digest(BASE_OLLAMA_MODEL))
 
 
 def tuned_modelfile(base_modelfile: str, weights: str) -> str:
@@ -319,8 +464,8 @@ def main() -> None:
     if converted and stage("create_tuned_model", create_tuned_model):
         stage("evaluate_tuned", lambda: evaluate(TUNED_OLLAMA_MODEL, "tuned"))
     stage("write_report", write_report)
-    if Path("/tmp/ollama.log").exists():
-        shutil.copyfile("/tmp/ollama.log", WORK / "ollama.log")
+    if OLLAMA_LOG.exists():
+        shutil.copyfile(OLLAMA_LOG, WORK / "ollama.log")
     log(f"done: {json.dumps(STATUS)}")
 
 

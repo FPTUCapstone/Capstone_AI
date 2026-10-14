@@ -11,17 +11,19 @@ from __future__ import annotations
 
 import asyncio
 import math
+import time
 import unicodedata
 from collections import OrderedDict
 
 from .config import Settings
-from .ollama_client import OllamaClient
+from .ollama_client import OllamaBadResponseError, OllamaClient, OllamaTimeoutError
 from .schemas import MAX_REASON_LENGTH, RankedItem, RankingCandidate, RankingRequest, RankingResponse
 from .textutil import normalize_text, restore_diacritics
 
 __all__ = ["RankingService", "candidate_text", "cosine", "normalize_text"]
 
 NEUTRAL_SCORE = 0.5
+_EMBEDDING_BATCH_SIZE = 32
 
 
 def candidate_text(candidate: RankingCandidate) -> str:
@@ -131,12 +133,27 @@ class RankingService:
     async def _embed(self, texts: list[str]) -> list[list[float]]:
         model = self._settings.embedding_model
         result: list[list[float] | None] = [self._cache.get((model, text)) for text in texts]
+        dimensions = {len(vector) for vector in result if vector is not None}
+        if len(dimensions) > 1:
+            raise OllamaBadResponseError("Embedding vectors have different dimensions.")
+        expected_dimension = next(iter(dimensions), None)
         missing = sorted({text for text, vector in zip(texts, result) if vector is None})
         if missing:
-            fresh = await self._client.embed(model, missing, timeout=self._settings.embedding_timeout_seconds)
-            by_text = dict(zip(missing, fresh))
-            for text, vector in by_text.items():
-                self._cache.put((model, text), vector)
+            deadline = time.monotonic() + self._settings.embedding_timeout_seconds
+            by_text: dict[str, list[float]] = {}
+            for start in range(0, len(missing), _EMBEDDING_BATCH_SIZE):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise OllamaTimeoutError("Embedding exceeded its time budget.")
+                batch = missing[start : start + _EMBEDDING_BATCH_SIZE]
+                fresh = await self._client.embed(model, batch, timeout=remaining)
+                fresh_dimension = len(fresh[0])
+                if expected_dimension is not None and fresh_dimension != expected_dimension:
+                    raise OllamaBadResponseError("Embedding vectors have different dimensions.")
+                expected_dimension = fresh_dimension
+                for text, vector in zip(batch, fresh):
+                    by_text[text] = vector
+                    self._cache.put((model, text), vector)
             result = [vector if vector is not None else by_text[text] for text, vector in zip(texts, result)]
         return [vector for vector in result if vector is not None]
 

@@ -8,6 +8,7 @@ Dùng transformers + peft + bitsandbytes trực tiếp (không qua TRL hay Unslo
 
 Cách dùng:
     python training/llm/finetune_qlora.py --train data/train.jsonl --eval data/eval.jsonl \
+        --base-revision <commit-sha> \
         --base-model Qwen/Qwen3-1.7B --output-dir out --merged-dir merged
     # Chỉ gộp adapter đã có vào model gốc (không huấn luyện lại):
     python training/llm/finetune_qlora.py --merge-only --adapter-dir out/adapter --merged-dir merged
@@ -51,28 +52,38 @@ def _load(path: Path, tokenizer: Any, max_length: int) -> tuple[list[dict[str, l
     return kept, len(rows) - len(kept)
 
 
-def merge_adapter(base_model: str, adapter_dir: Path, merged_dir: Path, device: str = "cuda") -> None:
+def merge_adapter(
+    base_model: str, adapter_dir: Path, merged_dir: Path, device: str = "cuda", revision: str | None = None
+) -> None:
     """Gộp adapter LoRA vào model gốc fp16 và lưu dạng safetensors (đầu vào cho convert_hf_to_gguf.py)."""
     import torch
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     if device == "cuda":
-        base = AutoModelForCausalLM.from_pretrained(base_model, torch_dtype=torch.float16, device_map={"": 0})
+        base = AutoModelForCausalLM.from_pretrained(
+            base_model, revision=revision, torch_dtype=torch.float16, device_map={"": 0}
+        )
     else:
         # CPU (chạy thử trên máy): không dùng device_map, vì accelerate ước lượng thiếu RAM rồi đòi offload ra đĩa.
-        base = AutoModelForCausalLM.from_pretrained(base_model, torch_dtype=torch.float16, low_cpu_mem_usage=True)
+        base = AutoModelForCausalLM.from_pretrained(
+            base_model, revision=revision, torch_dtype=torch.float16, low_cpu_mem_usage=True
+        )
     merged = PeftModel.from_pretrained(base, adapter_dir).merge_and_unload()
     merged.save_pretrained(merged_dir, safe_serialization=True)
     AutoTokenizer.from_pretrained(adapter_dir).save_pretrained(merged_dir)
     print(f"merged model saved to {merged_dir}", flush=True)
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--train", type=Path)
     parser.add_argument("--eval", type=Path)
     parser.add_argument("--base-model", default="Qwen/Qwen3-1.7B")
+    parser.add_argument(
+        "--base-revision",
+        help="Commit trên Hugging Face của model gốc. Cố định để lần chạy sau tải đúng trọng số đã dùng.",
+    )
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--merged-dir", type=Path, help="Also save the base model with the adapter merged (fp16).")
     parser.add_argument("--merge-only", action="store_true", help="Skip training; merge --adapter-dir into the base.")
@@ -85,12 +96,17 @@ def main() -> None:
     parser.add_argument("--max-length", type=int, default=3072)
     parser.add_argument("--lora-r", type=int, default=16)
     parser.add_argument("--seed", type=int, default=42)
+    return parser
+
+
+def main() -> None:
+    parser = build_parser()
     args = parser.parse_args()
 
     if args.merge_only:
         if not (args.adapter_dir and args.merged_dir):
             parser.error("--merge-only needs --adapter-dir and --merged-dir")
-        merge_adapter(args.base_model, args.adapter_dir, args.merged_dir, args.device)
+        merge_adapter(args.base_model, args.adapter_dir, args.merged_dir, args.device, args.base_revision)
         return
     if not (args.train and args.output_dir):
         parser.error("--train and --output-dir are required for training")
@@ -106,7 +122,7 @@ def main() -> None:
         TrainingArguments,
     )
 
-    tokenizer = AutoTokenizer.from_pretrained(args.base_model)
+    tokenizer = AutoTokenizer.from_pretrained(args.base_model, revision=args.base_revision)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
     train_rows, dropped = _load(args.train, tokenizer, args.max_length)
@@ -116,6 +132,7 @@ def main() -> None:
 
     model = AutoModelForCausalLM.from_pretrained(
         args.base_model,
+        revision=args.base_revision,
         quantization_config=BitsAndBytesConfig(
             load_in_4bit=True,
             bnb_4bit_quant_type="nf4",
@@ -177,7 +194,7 @@ def main() -> None:
     if args.merged_dir:
         del trainer, model
         torch.cuda.empty_cache()
-        merge_adapter(args.base_model, adapter_dir, args.merged_dir)
+        merge_adapter(args.base_model, adapter_dir, args.merged_dir, revision=args.base_revision)
 
 
 if __name__ == "__main__":

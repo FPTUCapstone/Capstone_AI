@@ -16,8 +16,7 @@ services:
       timeout: 5s
       retries: 10
 
-  # Một lần: tải model về volume (lần đầu khoảng 2,5 GB). Model đã có thì bỏ qua bước tải, nên khởi động được
-  # cả khi không có mạng.
+  # Một lần: tải model public hoặc tạo LLM local từ Modelfile/GGUF được mount. Model đã có thì bỏ qua bước này.
   ollama-init:
     image: ollama/ollama:0.40.3
     depends_on:
@@ -25,7 +24,13 @@ services:
         condition: service_healthy
     environment:
       OLLAMA_HOST: ollama:11434
-    entrypoint: ["/bin/sh", "-c", "for M in ${EMBEDDING_MODEL:-bge-m3} ${LLM_MODEL:-qwen3:1.7b}; do ollama show \"$$M\" >/dev/null 2>&1 || ollama pull \"$$M\" || exit 1; done"]
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-m3}
+      LLM_MODEL: ${LLM_MODEL:-qwen3:1.7b}
+      LLM_MODELFILE: ${LLM_MODELFILE:-}
+    volumes:
+      - ${TRIPMATE_MODEL_DIR:-./models}:/models:ro
+      - ./scripts/ollama-init.sh:/usr/local/bin/ollama-init.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/ollama-init.sh"]
     restart: "no"
 
   ai:

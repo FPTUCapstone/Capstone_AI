@@ -188,7 +188,10 @@ def create_app(settings: Settings | None = None, http_client: httpx.AsyncClient 
             result = await request.app.state.explanation.explain(body)
         except ExplanationFailedError as exc:
             logger.warning("explain_itinerary invalid_output items=%d reason=%s", len(body.items), exc)
-            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="The model output was invalid.") from exc
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="The model output was invalid.",
+            ) from exc
         logger.info(
             "explain_itinerary items=%d latency_ms=%.0f", len(body.items), (time.perf_counter() - started) * 1000
         )

@@ -114,6 +114,9 @@ def build(
                 "enable_tpu": "false",
                 "enable_internet": "true",
                 "machine_shape": "NvidiaTeslaT4",
+                # Giữ đúng image Kaggle của lần tạo kernel: "latest" sẽ đổi image theo thời gian và kéo theo
+                # torch, CUDA, driver khác, làm lần chạy sau không còn so được với lần trước.
+                "docker_image_pinning_type": "original",
                 "dataset_sources": [ids["dataset"]],
                 "competition_sources": [],
                 "kernel_sources": [],
@@ -146,6 +149,8 @@ def build_bench_kernel(repo_root: Path, out_dir: Path, owner: str) -> dict[str, 
                 "is_private": "true",
                 "enable_gpu": "false",
                 "enable_tpu": "false",
+                # Xem build(): cố định image Kaggle của lần tạo kernel.
+                "docker_image_pinning_type": "original",
                 "enable_internet": "true",
                 "dataset_sources": [f"{owner}/{DATASET_SLUG}"],
                 "competition_sources": [],

@@ -9,6 +9,10 @@ Quy tắc tự động (các quy tắc về văn phong cần người đọc, xe
 - chỉ nhắc giờ (HH:MM) và số phút có trong lịch trình; không nhắc POI không có trong lịch trình;
 - không nêu tiền hay giá; không tự quyết thay hệ thống (bắt buộc, bỏ qua, đổi giờ, khả thi...).
 
+Giới hạn đã biết: "là tiếng Việt" chỉ nghĩa là có một chữ có dấu, mà tên POI tiếng Việt cũng tính, nên câu tiếng Anh
+như "Visit Chợ Hàn for local food." vẫn qua được. Chiều "en" đã mask tên POI trước khi nhận diện, chiều "vi" thì
+chưa; làm nốt là việc sau MVP (xem README của repo).
+
 Cách dùng:
     python training/llm/validate_dataset.py training/llm/datasets/eval.jsonl
 """
@@ -162,6 +166,8 @@ def _check_text(
         names_masked = names_masked.replace(name.lower(), " ")
         original_masked = re.sub(re.escape(name), " ", original_masked, flags=re.IGNORECASE)
 
+    # Giới hạn đã biết (MVP): dùng `lowered` chứ không phải `names_masked`, nên tên POI tiếng Việt cũng được tính là
+    # tín hiệu tiếng Việt. Xem docstring ở đầu file.
     if language == "vi" and not _VIETNAMESE.search(lowered):
         problems.append(f"{label}: does not look like Vietnamese")
     if language == "en":
