@@ -355,3 +355,35 @@ def test_readme_records_the_loose_vietnamese_check_as_a_known_limitation() -> No
     assert "Visit Chợ Hàn for local food." in section
     assert "clean_explanation" in section
     assert "mask tên POI" in section
+
+
+def test_dockerfile_healthcheck_probes_ready_endpoint() -> None:
+    text = _read("Dockerfile")
+    assert "HEALTHCHECK" in text
+    assert "--start-period=" in text
+    assert "/ready" in text
+    assert "/health" not in text
+
+
+def test_dockerfile_healthcheck_covers_total_startup_budget() -> None:
+    from app.main import _WARMUP_TIMEOUT_SECONDS
+
+    dockerfile = _read("Dockerfile")
+    healthcheck = re.search(
+        r"HEALTHCHECK --start-period=(\d+)s --interval=(\d+)s --timeout=(\d+)s --retries=(\d+)",
+        dockerfile,
+    )
+    assert healthcheck, "Missing bounded healthcheck timing options in Dockerfile"
+    start_period, interval, timeout, retries = map(int, healthcheck.groups())
+    process_startup_allowance = 15
+    startup_safety_margin = 15
+    total_startup_budget = process_startup_allowance + _WARMUP_TIMEOUT_SECONDS + startup_safety_margin
+    assert start_period >= total_startup_budget
+    assert interval > timeout > 0
+    assert retries > 0
+
+
+def test_main_has_no_test_only_startup_budget_constants() -> None:
+    source = _read("app/main.py")
+    assert "_PROCESS_STARTUP_ALLOWANCE_SECONDS" not in source
+    assert "_STARTUP_SAFETY_MARGIN_SECONDS" not in source
