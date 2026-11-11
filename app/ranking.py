@@ -5,6 +5,10 @@ Với mỗi POI ứng viên, so độ tương đồng cosine giữa embedding m�
 - embedding của từng sở thích riêng lẻ (để một POI khớp mạnh một sở thích không bị các sở thích khác làm loãng).
 Lấy giá trị lớn hơn, đổi sang aiScore 0..1 bằng ánh xạ tuyến tính cố định, cộng thêm một chút nếu sở thích
 khớp nguyên từ với danh mục/tag/tên POI. Không cần huấn luyện; embedding của POI được cache.
+
+Hồ sơ hành vi (UC-10 mục 6): BE gửi thêm POI du khách đã thích/bỏ kèm trọng số. Điểm gốc ở trên được cộng
+γ·(độ lệch − độ lệch trung bình của các ứng viên), với độ lệch = giống POI đã thích − giống POI đã bỏ và "giống" là
+trung bình có trọng số của cùng ánh xạ cosine. Hồ sơ vì thế chỉ dịch chuyển ứng viên so với nhau (tổng bằng 0).
 """
 
 from __future__ import annotations
@@ -17,12 +21,16 @@ from collections import OrderedDict
 
 from .config import Settings
 from .ollama_client import OllamaBadResponseError, OllamaClient, OllamaTimeoutError
-from .schemas import MAX_REASON_LENGTH, RankedItem, RankingCandidate, RankingRequest, RankingResponse
+from .schemas import MAX_REASON_LENGTH, BehaviorPoi, RankedItem, RankingCandidate, RankingRequest, RankingResponse
 from .textutil import normalize_text, restore_diacritics
 
 __all__ = ["RankingService", "candidate_text", "cosine", "normalize_text"]
 
 NEUTRAL_SCORE = 0.5
+# Dưới mức này không nêu lý do ngữ nghĩa "Gần với sở thích": điểm thấp thì lý do vô nghĩa.
+_REASON_MIN_SCORE = 0.6
+# Hồ sơ hành vi phải đẩy điểm lên ít nhất chừng này mới nêu "giống <POI đã thích>": nhích nhẹ thì không phải lý do.
+_REASON_MIN_ADJUSTMENT = 0.1
 _EMBEDDING_BATCH_SIZE = 32
 
 
@@ -87,43 +95,90 @@ class RankingService:
 
         vocabulary = [t for c in request.candidates for t in c.tag_names] + [c.category_name for c in request.candidates]
         tokens = _clean_tokens(restore_diacritics(request.preference_tokens, vocabulary))
-        if not tokens:
-            # Không có sở thích thì không có cơ sở xếp hạng ngữ nghĩa: trả điểm trung tính cho mọi POI.
+        liked = request.behavior.liked if request.behavior else []
+        disliked = request.behavior.disliked if request.behavior else []
+        if not tokens and not liked and not disliked:
+            # Không có sở thích lẫn hồ sơ hành vi thì không có cơ sở xếp hạng ngữ nghĩa: điểm trung tính cho mọi POI.
             return RankingResponse(
                 ranked=[RankedItem(poi_id=c.poi_id, ai_score=NEUTRAL_SCORE, reason=None) for c in request.candidates]
             )
 
-        preference_text = "Sở thích của du khách: " + ", ".join(tokens)
-        texts = [preference_text, *tokens, *(candidate_text(c) for c in request.candidates)]
+        # Không có sở thích thì chỉ embed POI; POI trong hồ sơ dùng cùng văn bản với ứng viên để dùng chung cache.
+        preference_texts = ["Sở thích của du khách: " + ", ".join(tokens), *tokens] if tokens else []
+        texts = [*preference_texts, *(candidate_text(c) for c in (*request.candidates, *liked, *disliked))]
         vectors = await self._embed(texts)
-        # Chấm điểm tốn CPU (số POI x số sở thích tích vô hướng): chạy ở thread riêng để không chặn event loop.
-        return await asyncio.to_thread(self._score, request.candidates, tokens, vectors)
+        # Chấm điểm tốn CPU (số POI x (số sở thích + số POI trong hồ sơ) tích vô hướng): chạy ở thread riêng để không
+        # chặn event loop.
+        return await asyncio.to_thread(self._score, request.candidates, tokens, liked, disliked, vectors)
 
     def _score(
-        self, candidates: list[RankingCandidate], tokens: list[str], vectors: list[list[float]]
+        self,
+        candidates: list[RankingCandidate],
+        tokens: list[str],
+        liked: list[BehaviorPoi],
+        disliked: list[BehaviorPoi],
+        vectors: list[list[float]],
     ) -> RankingResponse:
         # Chuẩn hóa mỗi vector đúng một lần; cosine của hai vector đơn vị chỉ còn là tích vô hướng.
+        # Thứ tự khớp `texts` trong rank(): [câu sở thích, từng sở thích,] ứng viên, POI đã thích, POI đã bỏ.
         units = [_unit(vector) for vector in vectors]
-        preference_unit = units[0]
-        token_units = units[1 : 1 + len(tokens)]
-        candidate_units = units[1 + len(tokens) :]
+        offset = 1 + len(tokens) if tokens else 0
+        token_units = units[1:offset]
+        candidate_units = units[offset : offset + len(candidates)]
+        liked_units = units[offset + len(candidates) : offset + len(candidates) + len(liked)]
+        disliked_units = units[offset + len(candidates) + len(liked) :]
+        # Tâm có trọng số của mỗi tập: ánh xạ cosine -> điểm là tuyến tính nên điểm so với tâm bằng trung bình có trọng
+        # số của điểm so với từng POI, mà mỗi ứng viên chỉ tốn 2 tích vô hướng thay vì tới 100.
+        liked_centroid = _weighted_centroid(liked_units, liked)
+        disliked_centroid = _weighted_centroid(disliked_units, disliked)
+        gamma = self._settings.behavior_adjust_weight
+        # Độ lệch của từng ứng viên: giống POI đã thích − giống POI đã bỏ, rồi trừ mức trung bình của cả danh sách.
+        # Hai POI bất kỳ vốn đã giống nhau ở mức nền cao (bge-m3, cùng khuôn "tên. loại. tag"); không trừ thì hồ sơ
+        # chỉ có một chiều (chỉ thích / chỉ bỏ) đẩy mọi ứng viên cùng lên trần hoặc xuống sàn (đo 2026-11-11).
+        leanings = [
+            self._set_score(liked_centroid, unit) - self._set_score(disliked_centroid, unit)
+            for unit in candidate_units
+        ]
+        average_leaning = math.fsum(leanings) / len(leanings)
 
         normalized_tokens = [normalize_text(token) for token in tokens]
         ranked: list[RankedItem] = []
-        for candidate, unit in zip(candidates, candidate_units):
-            whole = math.sumprod(preference_unit, unit)
-            per_token = [math.sumprod(token_unit, unit) for token_unit in token_units]
-            best_index = max(range(len(per_token)), key=per_token.__getitem__)
-            semantic = max(whole, per_token[best_index])
+        for candidate, unit, leaning in zip(candidates, candidate_units, leanings):
+            if tokens:
+                whole = math.sumprod(units[0], unit)
+                per_token = [math.sumprod(token_unit, unit) for token_unit in token_units]
+                best_index = max(range(len(per_token)), key=per_token.__getitem__)
+                semantic = max(whole, per_token[best_index])
 
-            matched = _lexical_matches(candidate, tokens, normalized_tokens)
-            score = self._to_score(semantic) + (self._settings.ranking_lexical_boost if matched else 0.0)
-            score = round(min(1.0, max(0.0, score)), 4)
-            ranked.append(
-                RankedItem(poi_id=candidate.poi_id, ai_score=score, reason=_reason(matched, tokens[best_index], score))
-            )
+                matched = _lexical_matches(candidate, tokens, normalized_tokens)
+                base = self._to_score(semantic) + (self._settings.ranking_lexical_boost if matched else 0.0)
+                base = round(min(1.0, max(0.0, base)), 4)
+                reason = _reason(matched, tokens[best_index], base)
+            else:
+                # Không có sở thích: điểm gốc trung tính, chỉ còn hồ sơ hành vi phân biệt các POI.
+                base, reason = NEUTRAL_SCORE, None
+
+            adjustment = gamma * (leaning - average_leaning)
+            score = round(min(1.0, max(0.0, base + adjustment)), 4)
+            # Nêu POI đã thích giống nhất khi hồ sơ hành vi đẩy điểm lên rõ rệt và nhiều hơn phần sở thích đẩy lên trên
+            # mức trung tính. Không bao giờ nêu POI đã bỏ, và không nói một POI "giống" chính nó.
+            if liked_centroid and adjustment >= _REASON_MIN_ADJUSTMENT and adjustment > max(base - NEUTRAL_SCORE, 0.0):
+                others = [
+                    (math.sumprod(liked_unit, unit), poi.name)
+                    for liked_unit, poi in zip(liked_units, liked)
+                    if poi.poi_id != candidate.poi_id
+                ]
+                if others:
+                    similarity, name = max(others)
+                    if self._to_score(similarity) > 0.0:
+                        reason = _with_similar(reason, name)
+            ranked.append(RankedItem(poi_id=candidate.poi_id, ai_score=score, reason=reason))
 
         return RankingResponse(ranked=ranked)
+
+    def _set_score(self, centroid: list[float] | None, unit: list[float]) -> float:
+        """Trung bình có trọng số của điểm giữa ứng viên và từng POI trong tập; 0 khi tập rỗng."""
+        return self._to_score(math.sumprod(centroid, unit)) if centroid else 0.0
 
     def _to_score(self, similarity: float) -> float:
         floor = self._settings.ranking_similarity_floor
@@ -204,11 +259,26 @@ def _lexical_matches(candidate: RankingCandidate, tokens: list[str], normalized_
     return matched
 
 
+def _weighted_centroid(units: list[list[float]], pois: list[BehaviorPoi]) -> list[float] | None:
+    """Σ w·u / Σ w của các vector đơn vị (không chuẩn hóa lại); None khi tập rỗng."""
+    if not pois:
+        return None
+    weights = [poi.weight for poi in pois]
+    total = sum(weights)
+    return [math.sumprod(weights, column) / total for column in zip(*units)]
+
+
 def _reason(matched: list[str], best_token: str, score: float) -> str | None:
     if matched:
         reason = "Khớp sở thích: " + ", ".join(matched[:3])
-    elif score >= 0.6:
+    elif score >= _REASON_MIN_SCORE:
         reason = f"Gần với sở thích “{best_token}”"
     else:
         return None
+    return reason[:MAX_REASON_LENGTH]
+
+
+def _with_similar(reason: str | None, liked_name: str) -> str:
+    name = " ".join(liked_name.split())
+    reason = f"{reason} · giống {name}" if reason else f"Giống {name}"
     return reason[:MAX_REASON_LENGTH]
