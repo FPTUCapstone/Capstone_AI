@@ -66,6 +66,8 @@ class Settings:
     llm_keep_alive: str | int
     # Nạp sẵn model LLM và embedding khi service khởi động, để request đầu không phải chờ nạp model.
     model_warmup: bool
+    # Nạp cả LLM khi khởi động (sau embedding). Tắt khi chỉ dùng xếp hạng: đỡ ~1,5 GB RAM và thời gian khởi động.
+    llm_warmup: bool
     explanation_max_attempts: int
     # Số lời gọi LLM chạy cùng lúc, nên bằng OLLAMA_NUM_PARALLEL (mặc định 1). Request vượt quá chỉ chờ lượt khi
     # ngân sách thời gian còn đủ, nếu không thì trả 503 ngay thay vì xếp hàng trong Ollama đến khi hết giờ (504).
@@ -94,6 +96,7 @@ class Settings:
             # -1: giữ model trong RAM mãi; trên CPU, nạp lại model mất 12–32 giây và làm request đầu quá giờ.
             llm_keep_alive=_get_keep_alive("LLM_KEEP_ALIVE", "-1"),
             model_warmup=_get_bool("MODEL_WARMUP", True),
+            llm_warmup=_get_bool("LLM_WARMUP", True),
             explanation_max_attempts=max(1, _get_int("EXPLANATION_MAX_ATTEMPTS", 2)),
             llm_max_concurrency=_get_int("LLM_MAX_CONCURRENCY", 1),
             ranking_similarity_floor=_get_float("RANKING_SIMILARITY_FLOOR", 0.30),
