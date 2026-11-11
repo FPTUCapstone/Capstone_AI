@@ -78,6 +78,8 @@ class Settings:
     ranking_similarity_floor: float
     ranking_similarity_ceiling: float
     ranking_lexical_boost: float
+    # Hệ số γ của hồ sơ hành vi (UC-10): aiScore = base + γ·(giống POI đã thích − giống POI đã bỏ).
+    behavior_adjust_weight: float
     embedding_cache_size: int
 
     @staticmethod
@@ -102,6 +104,7 @@ class Settings:
             ranking_similarity_floor=_get_float("RANKING_SIMILARITY_FLOOR", 0.30),
             ranking_similarity_ceiling=_get_float("RANKING_SIMILARITY_CEILING", 0.75),
             ranking_lexical_boost=_get_float("RANKING_LEXICAL_BOOST", 0.10),
+            behavior_adjust_weight=_get_float("BEHAVIOR_ADJUST_WEIGHT", 0.5),
             embedding_cache_size=_get_int("EMBEDDING_CACHE_SIZE", 5000),
         )
 
@@ -119,3 +122,5 @@ class Settings:
             raise RuntimeError("LLM_MAX_CONCURRENCY must be at least 1.")
         if self.ranking_similarity_ceiling <= self.ranking_similarity_floor:
             raise RuntimeError("RANKING_SIMILARITY_CEILING must be greater than RANKING_SIMILARITY_FLOOR.")
+        if self.behavior_adjust_weight <= 0:
+            raise RuntimeError("BEHAVIOR_ADJUST_WEIGHT must be greater than 0.")

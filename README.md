@@ -42,6 +42,28 @@ yêu cầu header `X-TripMate-Ai-Key`; khóa được kiểm tra trước khi đ
 → { "ranked": [{ "poiId": 1, "aiScore": 0.82, "reason": "Khớp sở thích: ẩm thực" }] }
 ```
 
+Trường tùy chọn `behavior` (UC-10, hồ sơ hành vi): POI du khách đã thích/bỏ kèm trọng số BE đã tính, có thể nằm
+ngoài `candidates`. Thiếu trường này (hoặc cả hai danh sách rỗng) thì kết quả y hệt như trước.
+
+```json
+"behavior": {
+  "liked":    [{ "poiId": 12, "name": "...", "categoryName": "...", "tagNames": ["..."], "weight": 1.0 }],
+  "disliked": [{ "poiId": 7,  "name": "...", "categoryName": "...", "tagNames": ["..."], "weight": 0.7 }]
+}
+```
+
+- Điểm: `aiScore = clamp01(base + γ·(L − L̄))`, với `base` là điểm theo sở thích như trước (0.5 khi không có sở
+  thích), độ lệch `L = S(liked) − S(disliked)`, `L̄` là trung bình của `L` trên mọi ứng viên trong request,
+  `S(tập)` là trung bình có trọng số của cùng ánh xạ cosine → điểm giữa POI ứng viên và từng POI trong tập (0 khi tập
+  rỗng), `γ` = `BEHAVIOR_ADJUST_WEIGHT`. Có hồ sơ mà không có sở thích thì vẫn xếp hạng.
+- Vì sao trừ `L̄`: với bge-m3, hai POI bất kỳ đã giống nhau ở mức nền cao hơn `RANKING_SIMILARITY_FLOOR`. Đo
+  2026-11-11 trên 60 ứng viên, không trừ thì một POI đã thích đẩy mọi ứng viên lên khoảng 0,27 (4 POI chạm 1,0) và
+  một POI đã bỏ kéo 17/60 ứng viên về 0. Trừ rồi thì hồ sơ chỉ dịch chuyển các ứng viên so với nhau (tổng bằng 0):
+  bảo tàng khác +0,31, chùa khác −0,17 đến −0,26, POI không liên quan gần như đứng yên.
+- `reason` nối thêm `· giống <tên POI đã thích giống nhất>` khi phần hành vi đẩy điểm lên ít nhất 0,1 và nhiều hơn
+  phần sở thích; không bao giờ nêu POI đã bỏ, và không nói một POI giống chính nó.
+- Mỗi bên tối đa 50 POI (dư thì cắt bớt, không 422); `weight` phải > 0 (không thì 422).
+
 `POST /v1/explain-itinerary`: thân request chính là `ItineraryExplanationInput` của BE (`items`, `context`, enum
 `kind` dạng `"visit"`/`"rest"`); trả về `{ "items": [{ "sequenceNo", "poiId", "friendlyExplanation" }] }`.
 Mẫu đầy đủ: [`samples/`](samples).
@@ -54,8 +76,8 @@ Mẫu đầy đủ: [`samples/`](samples).
 Giới hạn đầu vào (rộng hơn giới hạn dữ liệu của BE, chỉ để chặn request bất thường):
 
 - Body lớn hơn 1 MiB: 413.
-- Hơn 200 `candidates` hoặc hơn 50 `items`: 422. `preferenceTokens` và danh sách tag hơn 50 phần tử thì bị cắt
-  bớt, không bị từ chối.
+- Hơn 200 `candidates` hoặc hơn 50 `items`: 422. `preferenceTokens`, danh sách tag và `behavior.liked` /
+  `behavior.disliked` hơn 50 phần tử thì bị cắt bớt, không bị từ chối.
 - Chuỗi quá dài: 422. Tối đa: tên POI 400 ký tự, danh mục 200, mỗi tag 120, `cspRecommendationReason` 1000, mỗi
   sở thích 1000, `timeZoneId` 64.
 - Thời điểm không có độ lệch UTC (ví dụ `2026-10-20T01:30:00`, thiếu `Z` hay `+00:00`): 422.
@@ -225,6 +247,8 @@ trừ khi đặt `AI_ALLOW_ANONYMOUS=true` khi phát triển), `EMBEDDING_MODEL`
   (BE thử lại một lần). Vì vậy khi dùng TripMateAi, đặt `AiExplanation__MaxConcurrency=1` bên BE.
 - `LLM_MODEL`: muốn model lớn hơn thì dùng `qwen3:4b-instruct`. Không dùng `qwen3:4b` hay `qwen3:4b-thinking*`:
   các thẻ này chỉ có chế độ suy nghĩ và bỏ qua `think: false`.
+- `BEHAVIOR_ADJUST_WEIGHT` (mặc định `0.5`, phải > 0): hệ số γ của hồ sơ hành vi trong `/v1/rank-pois` (xem
+  [Hợp đồng API](#hợp-đồng-api)). Hiệu chỉnh theo benchmark học hành vi của UC-10.
 - `AI_MEM_LIMIT` (mặc định `512m`): giới hạn RAM của container `ai` trong `docker-compose.yml` của repo này.
 
 ## Kiểm thử

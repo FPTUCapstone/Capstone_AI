@@ -22,6 +22,7 @@ MAX_REASON_LENGTH = 200
 # BE không giới hạn số sở thích/tag: quá giới hạn thì giữ phần đầu, không trả 422 (422 làm cả lô rơi về điểm gốc).
 MAX_PREFERENCE_TOKENS = 50
 MAX_TAG_NAMES = 50
+MAX_BEHAVIOR_POIS_PER_SIDE = 50  # PoiRankingOrchestrator.MaxBehaviorPoisPerSide bên BE
 
 # Độ dài từng chuỗi, rộng khoảng gấp đôi giới hạn domain bên BE; vượt thì 422.
 MAX_POI_NAME_LENGTH = 400  # PointOfInterest.NameMaxLength = 200
@@ -59,9 +60,24 @@ class RankingCandidate(ApiModel):
     tag_names: TagNames = Field(default_factory=list)
 
 
+class BehaviorPoi(RankingCandidate):
+    # Trọng số BE đã tính (nguồn sự kiện x suy giảm theo thời gian, đã bù trừ thích/bỏ cho cùng POI): luôn dương.
+    weight: float = Field(gt=0, allow_inf_nan=False)
+
+
+BehaviorPois = Annotated[list[BehaviorPoi], _keep_first(MAX_BEHAVIOR_POIS_PER_SIDE)]
+
+
+class RankingBehavior(ApiModel):
+    liked: BehaviorPois = Field(default_factory=list)
+    disliked: BehaviorPois = Field(default_factory=list)
+
+
 class RankingRequest(ApiModel):
     preference_tokens: PreferenceTokens = Field(default_factory=list)
     candidates: list[RankingCandidate] = Field(max_length=MAX_RANKING_CANDIDATES)
+    # Hồ sơ hành vi (UC-10 mục 6): POI du khách đã thích/bỏ, có thể nằm ngoài danh sách ứng viên. Thiếu = như trước.
+    behavior: RankingBehavior | None = None
 
 
 class RankedItem(ApiModel):
