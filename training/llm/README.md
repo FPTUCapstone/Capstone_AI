@@ -227,30 +227,31 @@ kaggle kernels push -p training/llm/work/kaggle/bench-kernel
 kaggle kernels output <kaggle-username>/tripmate-explainer-cpu-bench -p <thư mục>
 ```
 
-Mốc hiện tại: chạy ngày 2026-10-14 trên GGUF của kernel v5. Trung vị `total_s` của các lần gọi **sau** lần gọi đầu
-(lần đầu còn nạp model); ngân sách của service là 9 giây:
+Mốc hiện tại: Kaggle CPU benchmark `tripmate-explainer-cpu-bench` phiên bản 4, chạy ngày 2026-10-14 trên GGUF của
+training kernel `tripmate-explainer-qlora` phiên bản 5. `status.json` ghi `ok: true`, đúng Ollama 0.40.3 và checksum GGUF
+`c8e0328489fec78760e26692394ff473149717b2003c5a0b70f0ac93fa2ded63`. Trung vị `total_s` của các lần gọi **sau**
+lần gọi đầu (lần đầu còn nạp model); ngân sách của service là 9 giây:
 
 | Số mục | `qwen3:1.7b` vi / en | `tripmate-explainer` vi / en |
 | ---: | ---: | ---: |
-| 2 | 7,0 / 5,8 | 11,0 / **8,6** |
-| 4 | 22,3 / 17,1 | 21,4 / 18,9 |
-| 6 | 21,5 / 21,0 | 38,8 / 36,3 |
-| 8 | 32,3 / 37,5 | 57,0 / 48,4 |
+| 2 | 12,55 / 11,54 | 17,30 / 14,62 |
+| 4 | 21,94 / 26,30 | 37,58 / 33,77 |
+| 6 | 36,28 / 32,73 | 59,85 / 54,26 |
+| 8 | 50,39 / 64,63 | 90,68 / 77,95 |
 
-- Chỉ ô **8,6 giây** (2 mục, tiếng Anh) lọt ngân sách; ngay 2 mục tiếng Việt đã 11,0 giây, còn lịch trình cả ngày
-  (8 mục) mất gần một phút. Trên máy demo chỉ có CPU 4 nhân, phần giải thích sẽ luôn vượt hạn và BE dùng lời giải
-  thích dự phòng: muốn bật cho người dùng thì máy demo phải có GPU.
-- Thời gian gần như chỉ là thời gian sinh chữ: đọc prompt ≤ 0,1 giây ở mọi cỡ, tốc độ sinh 11–16 token/giây. Model
-  đã fine-tune chậm hơn model gốc ở cùng số mục đúng theo tỉ lệ câu nó viết dài hơn (8 mục vi: 612 so với 337
+- Không ca nào lọt ngân sách 9 giây; ngay 2 mục đã mất 14,62–17,30 giây với model fine-tune, còn lịch trình cả ngày
+  (8 mục) mất 77,95–90,68 giây. Đây chỉ là kết quả trên Kaggle; phải benchmark chính máy demo trước khi kết luận
+  phần giải thích có luôn fallback hay máy đó có cần GPU không.
+- Thời gian gần như chỉ là thời gian sinh chữ: đọc prompt ≤ 0,14 giây ở mọi cỡ, tốc độ sinh 6,8–9,7 token/giây.
+  Model đã fine-tune chậm hơn model gốc ở cùng số mục đúng theo tỉ lệ câu nó viết dài hơn (8 mục vi: 609 so với 355
   token), chứ không phải vì model nặng hơn.
 - Số của model gốc không tăng đều theo số mục vì nhiều câu của nó bị bộ kiểm tra loại (4 mục: 0/3 lần hợp lệ ở cả
   hai ngôn ngữ), tức nó sinh ít chữ hơn chứ không phải nhanh hơn thật.
-- Lần gọi đầu sau khi Ollama khởi động mất ~24 giây cho cả hai model (riêng nạp model 3,6–4,6 giây), nên
+- Lần gọi đầu sau khi Ollama khởi động mất 34,730 giây với model gốc (nạp model 5,366 giây) và 38,518 giây với
+  model fine-tune (nạp model 6,198 giây), nên
   `MODEL_WARMUP=true` là bắt buộc; nạp lại model hay restart Ollama sau đó thì phải gọi thử một lần trước khi demo.
-- `status.json` của lần chạy này chưa có `ggufSha256`: nó chạy trước khi `bench_cpu.py` ghi checksum, nên "GGUF của
-  kernel v5" mới chỉ dựa vào đường dẫn output (`tripmate-explainer-qlora`) chứ chưa đối chiếu được. Từ lần bench
-  sau, `status.json` có `ggufSha256` và phải khớp
-  `c8e0328489fec78760e26692394ff473149717b2003c5a0b70f0ac93fa2ded63` của mốc thì số mới so được với bảng trên.
+- Model fine-tune trả output hợp lệ ở cả 24/24 lần gọi; model gốc chỉ đạt 10/24. Kết quả này là mốc của Kaggle 4
+  vCPU, không phải số liệu chính xác của CPU máy demo; tài nguyên giữa các phiên Kaggle có thể khác nhau.
 
 Dùng model: `ollama create tripmate-explainer -f Modelfile` trong thư mục chứa `tripmate-explainer-q4_k_m.gguf`, rồi
 đặt `LLM_MODEL=tripmate-explainer` cho service.
