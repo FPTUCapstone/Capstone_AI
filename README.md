@@ -209,8 +209,17 @@ trừ khi đặt `AI_ALLOW_ANONYMOUS=true` khi phát triển), `EMBEDDING_MODEL`
 - `LLM_KEEP_ALIVE` (mặc định `-1` = giữ model trong RAM mãi, khoảng 1,5 GB cho `qwen3:1.7b`): thời lượng có đơn vị
   kiểu Go (`30m`, `1h`) hoặc số giây nguyên. Giá trị khác làm service dừng khi khởi động. Trên CPU, nạp lại model
   mất 12–32 giây, đủ làm một request quá giờ.
-- `MODEL_WARMUP` (mặc định `true`): khi khởi động, service nạp sẵn model LLM và embedding ở chế độ chạy nền, nên
-  request đầu tiên không phải chờ nạp model. Lỗi nạp chỉ ghi log `model_warmup failed`.
+- `MODEL_WARMUP` (mặc định `true`): khi khởi động, service nạp sẵn model ở chế độ chạy nền, nên request đầu tiên
+  không phải chờ nạp model. Nạp embedding trước, rồi LLM. Ollama chưa nhận kết nối thì thử lại mỗi 2 giây, tổng
+  cộng tối đa 60 giây. Trong lúc nạp, `/v1/rank-pois` trả ngay 503 "The model is still loading." cho tới khi
+  embedding nạp xong, và `/v1/explain-itinerary` trả 503 cho tới khi cả hai nạp xong; BE coi 503 là lỗi và dùng
+  điểm/lời giải thích dự phòng. Lý do: nạp bge-m3 trên CPU lâu hơn hạn 4 giây của request; request bị hủy giữa chừng
+  làm Ollama hủy luôn lần nạp, nên mọi request sau khi restart đều lỗi 504. Hết 60 giây mà chưa nạp xong thì
+  endpoint mở lại và ghi log `model_warmup failed`.
+- `LLM_WARMUP` (mặc định `true`): có nạp LLM khi khởi động hay không. Đặt `false` khi chỉ bật xếp hạng
+  (`AiExplanation__Enabled=false` bên BE): đỡ khoảng 1,5 GB RAM và thời gian khởi động. Đo trên CPU (2026-11-11):
+  để `true` thì vài giây sau khi xếp hạng mở, LLM vẫn đang nạp cùng lúc nên 1–2 request xếp hạng đầu có thể quá hạn
+  4 giây (504); đặt `false` thì không gặp.
 - `LLM_MAX_CONCURRENCY` (mặc định 1, khớp `OLLAMA_NUM_PARALLEL=1` mặc định của Ollama): số lời giải thích chạy
   cùng lúc. Request đến sau chỉ chờ chỗ trống khi ngân sách thời gian còn đủ, không thì trả ngay 503 "model bận"
   (BE thử lại một lần). Vì vậy khi dùng TripMateAi, đặt `AiExplanation__MaxConcurrency=1` bên BE.
@@ -291,8 +300,8 @@ trước khi bật cho người dùng: số liệu trên là của GPU T4.
     MVP: câu ngắn và tên riêng đa ngôn ngữ dễ gây báo sai cả hai chiều.
 - Model giải thích mới được đo chất lượng trên GPU T4 (Kaggle). Độ trễ đã có mốc CPU trên Kaggle CPU kernel 4 vCPU
   ([CPU benchmark](training/llm/README.md#cpu-benchmark-mốc-4-vcpu)): ở cấu hình đó phần giải thích vượt hạn 9 giây
-  với gần như mọi lịch trình, nên máy demo cần GPU. Số liệu của chính máy demo vẫn phải lấy bằng
-  `scripts/benchmark.py` trên máy đó.
+  với mọi lịch trình đã đo. Tài nguyên Kaggle không đại diện cho máy demo; phải chạy `scripts/benchmark.py` trên
+  chính máy đó trước khi kết luận có cần GPU hay không.
 - Ánh xạ điểm xếp hạng dùng ngưỡng mặc định, cần hiệu chỉnh theo dữ liệu POI thật.
 - Cache embedding nằm trong bộ nhớ, mất khi khởi động lại container (lần gọi đầu sẽ chậm hơn).
 - Không dùng output của Gemini làm dữ liệu huấn luyện: điều khoản của Google cấm dùng output để phát triển model cạnh tranh.
