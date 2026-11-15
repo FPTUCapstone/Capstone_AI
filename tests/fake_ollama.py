@@ -102,6 +102,10 @@ class FakeOllama:
                 text = "这是一个很好的地方"
             if mode == "english" and index == 0:
                 text = "This stop fits your interest in culture."
+            if mode == "sunrise" and index == 0:
+                text = "Bạn ghé đây để ngắm bình minh trên biển."
+            if mode == "sunset" and index == 0:
+                text = "You stop here to watch the sunset over the sea." if english else "Bạn ghé đây để ngắm hoàng hôn."
             if mode == "misnumbered":
                 sequence = 100 + index
             if mode == "too_long":

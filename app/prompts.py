@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from .daylight import visible_tags
 from .schemas import ExplanationRequest
 from .textutil import restore_diacritics
 
@@ -43,6 +44,11 @@ RETRY_HINT_EN = (
     "\n\nNote: the previous output was invalid. Return exactly as many items as the input, each a non-empty "
     "English sentence, keeping sequenceNo and poiId."
 )
+
+# Chỉ dùng khi thử lại, không nằm trong dữ liệu fine-tune, nên đổi chữ ở đây không cần train lại.
+DAYLIGHT_HINT = " Không nhắc bình minh hay hoàng hôn cho mục có giờ đến và rời đi không trùng thời điểm đó."
+
+DAYLIGHT_HINT_EN = " Do not mention sunrise or sunset for an item whose arrival and departure are not at that time."
 
 # Nhãn của payload theo ngôn ngữ: dữ liệu giống hệt nhau, chỉ đổi tên trường cho model nhỏ dễ theo.
 _LABELS = {
@@ -87,7 +93,8 @@ def build_user_prompt(request: ExplanationRequest) -> str:
             label["kind"]: label["visit"] if item.kind == "visit" else label["rest"],
             label["name"]: item.poi_name or (label["free_rest"] if item.kind == "rest" else None),
             label["category"]: item.category_name,
-            label["tags"]: item.tag_names or None,
+            # Tag "bình minh"/"hoàng hôn" chỉ tới được model khi mục nằm đúng khung giờ (xem app/daylight.py).
+            label["tags"]: visible_tags(item, zone) or None,
             label["chosen"]: item.is_mandatory,
             label["arrival"]: _local_time(item.planned_arrival_utc, zone),
             label["departure"]: _local_time(item.planned_departure_utc, zone),
@@ -115,8 +122,11 @@ def build_messages(request: ExplanationRequest) -> tuple[str, str]:
     return system, build_user_prompt(request)
 
 
-def retry_hint(language: str) -> str:
-    return RETRY_HINT_EN if language == "en" else RETRY_HINT
+def retry_hint(language: str, daylight: bool = False) -> str:
+    """Câu nhắc thêm vào prompt khi thử lại. `daylight`: lần trước hỏng vì nhắc bình minh/hoàng hôn sai giờ."""
+    if language == "en":
+        return RETRY_HINT_EN + (DAYLIGHT_HINT_EN if daylight else "")
+    return RETRY_HINT + (DAYLIGHT_HINT if daylight else "")
 
 
 def response_schema(item_count: int) -> dict[str, Any]:
