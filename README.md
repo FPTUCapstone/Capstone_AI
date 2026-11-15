@@ -21,7 +21,9 @@ Capstone_BE (api) ──HTTP nội bộ + X-TripMate-Ai-Key──> tripmate-ai (
   cộng thêm một chút khi tên sở thích xuất hiện trong danh mục/tag. Embedding POI được cache trong bộ nhớ.
 - **Giải thích:** dựng prompt tiếng Việt (cùng quy tắc với prompt Gemini hiện có), gọi Qwen3 với
   `format` = JSON schema và `think: false`, rồi kiểm tra đầu ra: đủ số mục, câu không rỗng, tối đa 500 ký tự,
-  không lẫn chữ Hán hay dấu câu toàn khổ (`，。`), và ở chế độ `"vi"` phải có ít nhất một chữ cái tiếng Việt. Hỏng
+  không lẫn chữ Hán hay dấu câu toàn khổ (`，。`), và ở chế độ `"vi"` phải có ít nhất một chữ cái tiếng Việt. Câu
+  nhắc bình minh hoặc hoàng hôn cho một mục không nằm trong khung giờ đó cũng bị loại, và tag "bình minh"/"hoàng
+  hôn" của mục như vậy không được đưa vào prompt ([`app/daylight.py`](app/daylight.py)). Hỏng
   thì thử lại trong thời gian còn lại; vẫn hỏng thì trả 422 để BE dùng lời giải thích dự phòng mà không gọi lại service.
 - **Sở thích bị bỏ dấu:** BE chuẩn hóa sở thích thành chữ không dấu ("van hoa"). Service khôi phục dấu, vì
   embedding và LLM hiểu tiếng Việt có dấu tốt hơn nhiều: trước hết từ tag/danh mục có dấu của chính các POI trong
@@ -322,6 +324,10 @@ trước khi bật cho người dùng: số liệu trên là của GPU T4.
     từ tiếng Việt, có thể cộng thêm số từ tiếng Anh nhận ra được (`_ENGLISH_WORD` đã có bên validator), và chỉ thêm
     thư viện nhận diện ngôn ngữ nếu chấp nhận một dependency nữa. Không siết bằng một danh sách từ cứng ngay trong
     MVP: câu ngắn và tên riêng đa ngôn ngữ dễ gây báo sai cả hai chiều.
+- **Khung giờ bình minh/hoàng hôn là cố định** (04:30–07:00 và 17:00–19:00 giờ địa phương, tính trên khoảng từ lúc
+  đến tới lúc rời đi), vì hợp đồng với BE không có tọa độ. Giờ mặt trời thật do BE tính khi xếp lịch (`SunService`);
+  service chỉ giữ cho câu chữ không mâu thuẫn với giờ đã xếp. Mục liền trước/sau một điểm nằm trong khung giờ vẫn
+  được nhắc tới thời điểm đó, và tên riêng của POI trong lịch trình ("Quán Bình Minh") không bị tính.
 - Model giải thích mới được đo chất lượng trên GPU T4 (Kaggle). Độ trễ đã có mốc CPU trên Kaggle CPU kernel 4 vCPU
   ([CPU benchmark](training/llm/README.md#cpu-benchmark-mốc-4-vcpu)): ở cấu hình đó phần giải thích vượt hạn 9 giây
   với mọi lịch trình đã đo. Tài nguyên Kaggle không đại diện cho máy demo; phải chạy `scripts/benchmark.py` trên
