@@ -3,7 +3,8 @@
 Đầu ra luôn được kiểm tra trước khi trả về, theo cùng quy tắc với ItineraryExplanationValidator bên BE:
 đủ số mục, đúng sequenceNo/poiId, câu không rỗng, tối đa 500 ký tự. Thêm vài kiểm tra cho model nhỏ:
 loại câu có chữ Hán/Nhật hoặc dấu câu toàn khổ (Qwen đôi khi lạc sang tiếng Trung), câu không có chữ cái nào,
-và câu không có chữ tiếng Việt nào khi request yêu cầu tiếng Việt (model lạc sang tiếng Anh).
+câu không có chữ tiếng Việt nào khi request yêu cầu tiếng Việt (model lạc sang tiếng Anh), và câu nhắc bình minh
+hoặc hoàng hôn cho một mục không nằm trong khung giờ đó (app/daylight.py).
 Kết quả không hợp lệ thì thử lại nếu còn thời gian; vẫn hỏng thì báo lỗi để BE dùng lời giải thích dự phòng.
 
 Giới hạn đã biết của kiểm tra tiếng Việt: chỉ cần một chữ có dấu, nên câu tiếng Anh mang tên POI tiếng Việt
@@ -18,9 +19,10 @@ import re
 import time
 import unicodedata
 
+from . import daylight
 from .config import Settings
 from .ollama_client import OllamaClient, OllamaUnavailableError
-from .prompts import build_messages, response_schema, retry_hint
+from .prompts import _zone, build_messages, response_schema, retry_hint
 from .schemas import MAX_EXPLANATION_LENGTH, ExplainedItem, ExplanationRequest, ExplanationResponse
 
 _CJK = re.compile(r"[぀-ヿ㐀-䶿一-鿿가-힯]")
@@ -34,6 +36,10 @@ _MIN_ATTEMPT_SECONDS = 1.5
 
 class InvalidModelOutputError(Exception):
     """LLM trả về nội dung không dùng được."""
+
+
+class DaylightMismatchError(InvalidModelOutputError):
+    """Câu nhắc bình minh/hoàng hôn cho một mục không nằm trong khung giờ đó (xem app/daylight.py)."""
 
 
 class ExplanationFailedError(Exception):
@@ -63,7 +69,9 @@ class ExplanationService:
                 raw = await self._client.chat_json(
                     model=self._settings.llm_model,
                     system=system,
-                    user=user if attempt == 0 else user + retry_hint(request.language),
+                    user=user
+                    if attempt == 0
+                    else user + retry_hint(request.language, isinstance(last_error, DaylightMismatchError)),
                     schema=schema,
                     timeout=max(remaining, 0.1),
                     temperature=self._settings.llm_temperature,
@@ -127,16 +135,19 @@ def parse_model_output(raw: str, request: ExplanationRequest) -> ExplanationResp
             raise InvalidModelOutputError("Output poiId does not match the itinerary item.")
     texts = [entry.get("friendlyExplanation") for entry in mapped]
 
+    zone = _zone(request.context.time_zone_id)
+    moments = [daylight.within(item, zone) for item in request.items]
+    names = tuple(item.poi_name for item in request.items if item.poi_name)
+
     items: list[ExplainedItem] = []
-    for item, text in zip(request.items, texts):
+    for index, (item, text) in enumerate(zip(request.items, texts)):
+        cleaned = clean_explanation(text, request.language)
+        # Mục liền trước/sau cũng tính: "nghỉ một chút trước khi ngắm hoàng hôn" ở mục nghỉ lúc 16:00 là đúng.
+        nearby = set().union(*moments[max(index - 1, 0) : index + 2])
+        if daylight.mentioned(cleaned, ignore=names) - nearby:
+            raise DaylightMismatchError("Explanation mentions sunrise or sunset outside that time of day.")
         # sequenceNo và poiId luôn lấy từ đầu vào: model chỉ được viết câu chữ.
-        items.append(
-            ExplainedItem(
-                sequence_no=item.sequence_no,
-                poi_id=item.poi_id,
-                friendly_explanation=clean_explanation(text, request.language),
-            )
-        )
+        items.append(ExplainedItem(sequence_no=item.sequence_no, poi_id=item.poi_id, friendly_explanation=cleaned))
     return ExplanationResponse(items=items)
 
 
