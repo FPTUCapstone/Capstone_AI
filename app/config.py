@@ -91,7 +91,7 @@ class Settings:
             ollama_base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/"),
             embedding_model=os.getenv("EMBEDDING_MODEL", "bge-m3"),
             llm_model=os.getenv("LLM_MODEL", "qwen3:1.7b"),
-            llm_timeout_seconds=_get_float("LLM_TIMEOUT_SECONDS", 9.0),
+            llm_timeout_seconds=_get_float("LLM_TIMEOUT_SECONDS", 90.0),
             embedding_timeout_seconds=_get_float("EMBEDDING_TIMEOUT_SECONDS", 4.0),
             llm_temperature=_get_float("LLM_TEMPERATURE", 0.3),
             llm_num_ctx=_get_int("LLM_NUM_CTX", 4096),

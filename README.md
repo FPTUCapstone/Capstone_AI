@@ -192,7 +192,7 @@ Script đo cả mẫu nhỏ (`rank_request.json` 15 ứng viên, `explain_reques
 (lịch trình cả ngày 720 phút ở Đà Nẵng, có mục nghỉ). Mỗi dòng kết quả ghi tên mẫu, lần đầu, median, p95, max và số lần
 lỗi. Mẫu cỡ BE được tạo từ danh mục POI của `training/llm` bằng `python scripts/make_backend_samples.py`; test kiểm tra
 file trong `samples/` khớp với script. Số liệu tham khảo trên GPU laptop (RTX 3050 4 GB): lịch trình 8 mục mất
-6–7 giây và đôi khi chạm hạn 9 giây của service (504, BE dùng lời giải thích dự phòng). Máy không có GPU thì chậm
+6–7 giây và đôi khi chạm hạn 9 giây của service lúc đó (504, BE dùng lời giải thích dự phòng; từ 2026-11-17 mặc định là 90 giây, xem dưới). Máy không có GPU thì chậm
 hơn nhiều: mốc đo trên 4 vCPU ở [CPU benchmark](training/llm/README.md#cpu-benchmark-mốc-4-vcpu) cho thấy chỉ lịch
 trình 2 mục tiếng Anh (8,6 giây) lọt hạn, còn lịch trình 8 mục mất 48–57 giây.
 
@@ -213,6 +213,11 @@ Ngưỡng theo cấu hình hiện tại của BE: giải thích dưới 10 giây
 
 - Giải thích chậm: giữ `qwen3:1.7b`, giảm `LLM_NUM_CTX`, hoặc tăng `AiExplanation__TimeoutSeconds` bên BE (tối đa
   30 giây tổng) và `LLM_TIMEOUT_SECONDS` bên service (luôn nhỏ hơn timeout của BE).
+- Lời giải thích chạy nền (`AiExplanation__BackgroundEnabled=true`): BE trả lịch ngay với câu mẫu rồi mới gọi service ở
+  nền, giới hạn `AiExplanation__BackgroundTimeoutSeconds` (mặc định 100 giây). Vì vậy `LLM_TIMEOUT_SECONDS` mặc định là
+  **90 giây**, nhỏ hơn giới hạn nền của BE. Số đo trên GPU laptop Quadro P1000 với model đã tinh chỉnh: 3 / 8 / 12
+  điểm dừng mất khoảng 15 / 39 / 47 giây, nên không thể chờ đồng bộ. Nếu BE vẫn chờ đồng bộ (không bật chạy nền)
+  thì phải đặt `LLM_TIMEOUT_SECONDS` nhỏ hơn `AiExplanation__TimeoutSeconds` như đã nói ở trên.
 - Xếp hạng chậm ở lần đầu: do chưa có cache embedding; các lần sau nhanh hơn nhiều. Máy yếu có thể đổi
   `EMBEDDING_MODEL=paraphrase-multilingual`. Tăng `EMBEDDING_TIMEOUT_SECONDS` thì phải tăng
   `Personalization__ProviderTimeout` bên BE theo: `EMBEDDING_TIMEOUT_SECONDS` luôn nhỏ hơn
