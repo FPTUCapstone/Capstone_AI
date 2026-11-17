@@ -130,3 +130,20 @@ def test_llm_max_concurrency_is_read_from_env(monkeypatch: pytest.MonkeyPatch, r
 def test_llm_max_concurrency_below_one_is_rejected(settings: Settings, value: int) -> None:
     with pytest.raises(RuntimeError, match="LLM_MAX_CONCURRENCY"):
         create_app(dataclasses.replace(settings, llm_max_concurrency=value))
+
+
+# ---------- LLM_TIMEOUT_SECONDS: lời giải thích chạy nền cần 90 giây ----------
+
+
+def test_llm_timeout_defaults_to_90_seconds_for_background_explanations(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LLM_TIMEOUT_SECONDS", raising=False)
+
+    assert Settings.from_env().llm_timeout_seconds == 90.0
+
+
+def test_env_example_llm_timeout_matches_the_code_default() -> None:
+    from pathlib import Path
+
+    lines = (Path(__file__).resolve().parents[1] / ".env.example").read_text(encoding="utf-8").splitlines()
+
+    assert "LLM_TIMEOUT_SECONDS=90" in lines
